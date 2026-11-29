@@ -1121,6 +1121,8 @@ keep getting not-found for that long after you widen the level. See
 
 ## Related
 
+- [Import a GitHub repository](import-from-github.md) — create a new project
+  from an existing repository and queue its first deployment
 - [Configuration manifest](configuration.md) — the declarative
   `volcano-config.yaml` reference
 - [Creating functions](../functions/creating-functions.md) — the same
