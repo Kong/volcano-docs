@@ -140,8 +140,8 @@ and writes `.volcano/source-layout.json` with its name and app root. When that
 file is present, every listed frontend deploys on each production-branch push.
 The single frontend selection applies to repositories without that file.
 Functions continue to deploy from `volcano/functions/` when Deploy functions is
-on. These pushes deploy all configured resources; they do not filter by changed
-paths.
+on. Each listed frontend is compared on its own: a push leaves one that is
+[unchanged](#unchanged-functions-and-frontends) on its current deployment.
 
 ### Choose frontend workspaces
 
@@ -787,7 +787,8 @@ volcano git migrations on
 It asks you to confirm; `--yes` skips the prompt, for CI and agents.
 `volcano git migrations off` turns it off, and `volcano git status` shows it.
 
-Over the API, the settings `PUT` is a full replace, except `apply_migrations`. In platform
+Over the API, the settings `PUT` is a full replace, except `apply_migrations` and
+`skip_unchanged`. In platform
 mode, omitting `frontend_name` clears it. In Git mode, stopping the selected
 legacy frontend requires an explicit `"frontend_name": ""`; omission is refused.
 Read the saved settings first:
@@ -954,7 +955,9 @@ from the current connection.
 commit while a run for the same connection is still pending or running, does not
 create a second deployment. Changing the connection allows a fresh run of that
 commit. Pushing that commit again after the earlier run reached a terminal
-state does deploy again, so you can retry a failed deploy by re-pushing.
+state starts a new run, which deploys whatever is not already live from it,
+so you can retry a failed deploy by re-pushing. Resources the earlier run did
+deploy stay [unchanged](#unchanged-functions-and-frontends).
 
 **Unchanged functions and frontends stay on their current deployment.** A
 push redeploys only the functions and frontends whose content or deploy
@@ -1052,7 +1055,10 @@ alone; the run API does not list them per resource.
 ### Turn it off
 
 `skip_unchanged` is on for every project. Turn it off to deploy every function
-and frontend on every push:
+and frontend on every push. The settings `PUT` is a full replace, so read the
+saved settings first and send them back with `skip_unchanged` off; omitting
+`frontend_name` in platform mode stops deploying the frontend. With the
+settings from step 4:
 
 ```bash
 curl -X PUT "https://api.volcano.dev/projects/$PROJECT_ID/git-deploy-settings" \
@@ -1061,13 +1067,13 @@ curl -X PUT "https://api.volcano.dev/projects/$PROJECT_ID/git-deploy-settings" \
   -d '{
     "auto_deploy_enabled": true,
     "deploy_functions": true,
+    "frontend_name": "web",
+    "frontend_app_root": "web",
     "skip_unchanged": false
   }'
 ```
 
-Send every other setting you want to keep, as in
-[Turn on auto-deploy](#4-turn-on-auto-deploy). A run snapshots the setting when
-the push arrives.
+A run snapshots the setting when the push arrives.
 
 Skipping takes effect only where the `git_deploy.skip_unchanged` capability is
 available. Check [`GET /capabilities`](../api-reference/overview.md#capabilities); elsewhere every push deploys every function
