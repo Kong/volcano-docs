@@ -145,10 +145,15 @@ repository:
 - **Frontends:** without `.volcano/source-layout.json`, the app at the root
   directory is the one frontend, named after the project (or `web` when the
   project name isn't a valid frontend name). With a source layout, every
-  frontend it names is listed. Only a Next.js app the
-  [frontend build](../frontends/deploy.md) accepts has `supported: true`. A
-  `package.json` that names no framework beside functions is their dependency
-  manifest and isn't listed.
+  frontend it names is listed. A frontend has `supported: false` only when
+  Volcano can tell the [frontend build](../frontends/deploy.md) would refuse
+  it: there is no app at its path; nothing marks it as a Next.js app (no `next`
+  dependency, `next build` script, `next.config.*` file, or `app/` or `pages/`
+  directory, at the top or under `src/`); no package declares `next` for the build to install; it holds
+  more than one Next.js app and no app root picks one; or its Next.js version
+  is one the build refuses. Any other frontend has `supported: true`, and the
+  build decides. A `package.json` that names no framework beside functions is
+  their dependency manifest and isn't listed.
 - **Migrations** under `volcano/migrations` are listed per database. The import
   never applies them; see [Migrations](#migrations).
 - **Unsupported items** are listed in `unsupported`, each with its path and
