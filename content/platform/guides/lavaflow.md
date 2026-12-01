@@ -1332,6 +1332,20 @@ hours. A start that doesn't run answers a code:
 | `429`  | `issue_run_limit_reached`   | The issue started 5 runs in the last 24 hours                                        | Try again after `Retry-After`                          |
 | `429`  | `project_run_limit_reached` | The project started 200 runs in the last 24 hours                                    | Try again after `Retry-After`                          |
 
+## Track issues on the board
+
+Open **LavaFlow → Board** in your project's dashboard.
+Each card follows one issue through **Inbox**, **Investigating**, **Fixing**, **In review**, **Needs attention**, and **Finished**.
+Cards move as LavaFlow works. If LavaFlow retries an issue, its card shows the latest run.
+
+Choose **New issue**, describe what you want LavaFlow to fix, and select **Send to LavaFlow**.
+The issue appears in **Inbox** as soon as it's saved.
+Open its card to read the request or see the latest run's details.
+If LavaFlow hasn't picked up your request after a short wait, open the card and select **Start run**.
+
+Choose **Load older issues** in **Finished** to see earlier outcomes.
+Use [Runs](#follow-runs) to see individual attempts.
+
 ## Follow runs
 
 List the project's runs, newest first. Each run names its category, the issue
