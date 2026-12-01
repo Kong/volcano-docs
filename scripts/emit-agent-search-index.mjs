@@ -3,8 +3,9 @@
 // (src/app/api/agent-search-index) into public/, gzip-compressed, so it deploys
 // as a static asset. The search route at /.well-known/search downloads and
 // loads it on a cold start instead of indexing every page. Then proves the
-// published file loads and answers a real query, so a broken index fails the
-// build rather than every cold start.
+// published file loads and answers, so a broken index fails the build rather
+// than every cold start. How well it ranks is eval-agent-search.mjs's job, so
+// the check holds whatever pages are added, moved, or renamed.
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -15,8 +16,6 @@ import { agentSearchIndexId } from "../src/lib/agent-search-index-id.mjs";
 // decompresses, and parses it on a function with as little as 128 MB of
 // memory, so past this point shrink the index rather than raise the budget.
 const GZIP_SIZE_BUDGET = 6_000_000;
-const query = "durable approvals";
-const expectedUrl = "/docs/platform/functions/durable-approvals";
 
 const source = path.join(".next", "server", "app", "api", "agent-search-index.body");
 
@@ -48,9 +47,11 @@ if (gzip.length > GZIP_SIZE_BUDGET) {
 }
 
 const index = loadSearchIndex(JSON.parse(zlib.gunzipSync(fs.readFileSync(dest))), id);
-const [best] = await searchPages(index, query);
-if (best?.url !== expectedUrl || !index.pages.has(expectedUrl)) {
-  console.error(`emit-agent-search-index: query "${query}" found ${best?.url} first, not ${expectedUrl}.`);
+// A page's own title finds it.
+const [page] = index.pages.values();
+const found = await searchPages(index, page?.title ?? "");
+if (!page || !found.some((result) => result.url === page.url)) {
+  console.error(`emit-agent-search-index: searching for "${page?.title}" did not find ${page?.url}.`);
   process.exit(1);
 }
-console.log(`emit-agent-search-index: query "${query}" found ${expectedUrl} first (${index.pages.size} pages)`);
+console.log(`emit-agent-search-index: searching for "${page.title}" found ${page.url} (${index.pages.size} pages)`);
