@@ -59,24 +59,6 @@ Register it with an MCP client, e.g. Claude Code:
 The index is rebuilt automatically if an external `volcano docs sync` publishes
 a new snapshot while the server is running.
 
-## Search from an agent over HTTP
-
-An agent without the CLI can search the docs, blog, and cookbook over HTTP:
-
-```bash
-curl --get "https://docs.volcano.dev/.well-known/search" --data-urlencode "q=How do I wait for an approval in a durable function?"
-```
-
-Pass keywords or a question in `q`, up to 256 characters. The response is
-markdown: up to eight pages, best first, each with its URL, the URL of its
-markdown version, its description, and up to three sections that matched.
-Read a page's markdown version for the rest of it.
-
-Every page names the endpoint for agents that find the site first: HTML pages
-carry `agent:instructions`, `agent:endpoint`, `agent:method`, and
-`agent:documentation` meta tags, and markdown pages carry the same fields under
-`agent` in their front matter.
-
 ## How search works
 
 The corpus is parsed into heading-delimited sections. Each search builds a small
@@ -155,3 +137,50 @@ authoritative, always-current reference for command syntax and flags; the
 `docs` corpus complements it with conceptual guides and product context. For
 private source repositories, set `GITHUB_TOKEN`; it is sent only to
 `api.github.com` and never to any other host.
+
+## Search from an agent over HTTP
+
+An agent without the CLI can search the docs, blog, and cookbook over HTTP.
+This search runs on the docs site, not in the CLI, and ranks results its own
+way:
+
+```bash
+curl --get "https://docs.volcano.dev/.well-known/search" --data-urlencode "q=How do I wait for an approval in a durable function?"
+```
+
+The response is markdown, cut short here:
+
+```markdown
+# Search results for: "How do I wait for an approval in a durable function?"
+
+## Durable approvals (score: 50.043)
+
+URL: https://docs.volcano.dev/docs/platform/functions/durable-approvals
+Markdown: https://docs.volcano.dev/docs/platform/functions/durable-approvals.md
+
+Pause a durable function until a person approves or denies it, then resume with their decision.
+
+A durable function can stop and wait for a person to sign off. `ctx.waitForApproval` records an approval request, suspends the execution, and resumes it with the decision once someone approves or denies it.
+
+Section: [List approvals](https://docs.volcano.dev/docs/platform/functions/durable-approvals#list-approvals)
+
+…
+
+---
+
+## Durable functions (score: 41.210)
+…
+```
+
+Pass keywords or a question in `q`, up to 256 characters. Search matches whole
+words in any form, so `approve` also finds `approvals`, and ignores common
+words such as `how` and `the`. The response lists up to eight pages, best
+first. Each has its URL, the URL of its markdown version, its description, the
+start of the page, and the parts of up to two sections that matched. Tables
+and code are searched too, so an error code, a flag, or an exit code finds the
+page that explains it. Read a page's markdown version for the rest of it.
+
+Every page names the endpoint for agents that find the site first: HTML pages
+carry `agent:instructions`, `agent:endpoint`, `agent:method`, and
+`agent:documentation` meta tags, and markdown pages carry the same fields under
+`agent` in their front matter.

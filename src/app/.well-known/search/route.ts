@@ -1,6 +1,7 @@
 import type { StructuredData } from "fumadocs-core/mdx-plugins";
-import { absoluteUrl, markdownUrl } from "@/lib/agent-docs";
+import { absoluteUrl, getPageMarkdown, markdownUrl } from "@/lib/agent-docs";
 import { createSearchIndex, parseSearchQuery, renderSearchMarkdown, searchPages } from "@/lib/agent-search.mjs";
+import { renderPageMarkdown } from "@/lib/page-markdown.mjs";
 import { routeSlugs } from "@/lib/site-routes.mjs";
 import { source } from "@/lib/source";
 
@@ -19,16 +20,27 @@ async function pageStructuredData(page: Page): Promise<StructuredData> {
   return structuredData;
 }
 
+// What the index needs from a page: the body of its .md version, which keeps
+// the tables and code that Fumadocs' structured text drops, with links already
+// pointing at absolute .md URLs, and its heading anchors.
+async function pageSource(page: Page) {
+  const info = { url: page.url, title: page.data.title ?? page.url, description: page.data.description };
+  const markdown = await getPageMarkdown(page);
+  if (markdown === null) throw new Error(`agent search: no markdown for ${page.url}`);
+  const header = renderPageMarkdown({ title: page.data.title, description: page.data.description, raw: "" });
+  const structuredData = await pageStructuredData(page);
+  return {
+    page: info,
+    markdown: markdown.slice(header.length),
+    headingIds: structuredData.headings.map((heading) => heading.id),
+  };
+}
+
 // Built on the first search after a cold start, then reused.
 let index: ReturnType<typeof createSearchIndex> | undefined;
 
 function searchIndex() {
-  index ??= Promise.all(
-    source.getPages().map(async (page) => ({
-      page: { url: page.url, title: page.data.title ?? page.url, description: page.data.description },
-      structuredData: await pageStructuredData(page),
-    })),
-  ).then(createSearchIndex);
+  index ??= Promise.all(source.getPages().map(pageSource)).then(createSearchIndex);
   // A failed build is retried by the next search rather than cached.
   index.catch(() => {
     index = undefined;

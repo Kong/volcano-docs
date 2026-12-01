@@ -4,13 +4,15 @@ import yaml from "js-yaml";
 import {
   MAX_PAGES,
   MAX_QUERY_LENGTH,
+  MAX_SECTION_LENGTH,
   agentFrontMatter,
   agentMetaTags,
   agentSearchFields,
   createSearchIndex,
-  decodeEntities,
+  excerpt,
   pageSections,
   parseSearchQuery,
+  queryStems,
   renderSearchMarkdown,
   searchPages,
 } from "./agent-search.mjs";
@@ -23,32 +25,40 @@ function query(q) {
   return parseSearchQuery(url);
 }
 
-const PAGES = [
-  {
-    page: { url: "/docs/locks", title: "Distributed locks", description: "Let one worker hold a lock." },
-    structuredData: {
-      headings: [{ id: "renew", content: "Renew a lock" }],
-      contents: [
-        { content: "Locks keep two workers off the same job." },
-        { heading: "renew", content: "Call renew before the lease runs out." },
-      ],
-    },
-  },
-  {
-    page: { url: "/docs/functions", title: "Functions", description: "Run code over HTTP." },
-    structuredData: {
-      headings: [{ id: "cron", content: "Schedules" }],
-      contents: [{ heading: "cron", content: "A scheduled function can take a lock first." }],
-    },
-  },
-  {
-    page: { url: "/blog/approvals", title: "Waiting for a person", description: "Durable approvals." },
-    structuredData: {
-      headings: [],
-      contents: [{ content: "A durable function waits for a human approval before it continues." }],
-    },
-  },
-];
+const LOCKS = {
+  page: { url: "/docs/locks", title: "Distributed locks", description: "Let one worker hold a lock." },
+  markdown: "Locks keep two workers off the same job.\n\n## Renew a lock\n\nCall renew before the lease runs out.\n",
+  headingIds: ["renew"],
+};
+const FUNCTIONS = {
+  page: { url: "/docs/functions", title: "Functions", description: "Run code over HTTP." },
+  markdown: "## Schedules\n\nA scheduled function can take a lock first.\n",
+  headingIds: ["cron"],
+};
+const APPROVALS = {
+  page: { url: "/blog/approvals", title: "Waiting for a person", description: "Durable approvals." },
+  markdown: "A durable function waits for a human approval before it continues.\n",
+  headingIds: [],
+};
+const SCRIPTING = {
+  page: { url: "/docs/cli/scripting", title: "Scripts", description: "Run the CLI from scripts." },
+  markdown: [
+    "## Exit codes",
+    "",
+    "| Code | Meaning |",
+    "| --- | --- |",
+    "| `2` | Not signed in |",
+    "| `3` | No project is selected |",
+    "",
+    "## Errors",
+    "",
+    "```json",
+    '{ "code": "ownership_verification_required" }',
+    "```",
+  ].join("\n"),
+  headingIds: ["exit-codes", "errors"],
+};
+const PAGES = [LOCKS, FUNCTIONS, APPROVALS, SCRIPTING];
 
 function describePage(url) {
   return PAGES.find(({ page }) => page.url === url)?.page;
@@ -64,6 +74,10 @@ function render(q, pages) {
   });
 }
 
+async function urls(sources, q) {
+  return (await searchPages(await createSearchIndex(sources), q)).map((page) => page.url);
+}
+
 test("parseSearchQuery collapses whitespace and refuses an empty or long query", () => {
   assert.deepEqual(query("  durable \n functions "), { query: "durable functions" });
   assert.match(query(undefined).error, /q parameter/);
@@ -72,90 +86,181 @@ test("parseSearchQuery collapses whitespace and refuses an empty or long query",
   assert.deepEqual(query("x".repeat(MAX_QUERY_LENGTH)), { query: "x".repeat(MAX_QUERY_LENGTH) });
 });
 
-test("pageSections splits a page at its headings and keeps the description on the first", () => {
-  assert.deepEqual(pageSections(PAGES[0].page, PAGES[0].structuredData), [
-    {
-      page: "/docs/locks",
-      url: "/docs/locks",
-      title: "Distributed locks",
-      description: "Let one worker hold a lock.",
-      heading: "",
-      content: "Locks keep two workers off the same job.",
-    },
-    {
-      page: "/docs/locks",
-      url: "/docs/locks#renew",
-      title: "Distributed locks",
-      description: "",
-      heading: "Renew a lock",
-      content: "Call renew before the lease runs out.",
-    },
-  ]);
+test("pageSections splits at headings, anchors them, and keeps the description on the first", () => {
+  const sections = pageSections(LOCKS);
+  assert.deepEqual(
+    sections.map(({ url, title, description, heading, content, code, markdown }) => ({
+      url,
+      title,
+      description,
+      heading,
+      content,
+      code,
+      markdown,
+    })),
+    [
+      {
+        url: "/docs/locks",
+        title: "Distributed locks",
+        description: "Let one worker hold a lock.",
+        heading: "",
+        content: "Locks keep two workers off the same job.",
+        code: "",
+        markdown: "Locks keep two workers off the same job.",
+      },
+      {
+        url: "/docs/locks#renew",
+        title: "Distributed locks",
+        description: "",
+        heading: "Renew a lock",
+        content: "Call renew before the lease runs out.",
+        code: "",
+        markdown: "Call renew before the lease runs out.",
+      },
+    ],
+  );
+  assert.ok(sections.every((section) => section.page === "/docs/locks"));
 });
 
-test("pageSections files text under an unknown heading with the page's opening text", () => {
-  const sections = pageSections(
-    { url: "/docs/x", title: "X" },
-    { headings: [], contents: [{ heading: "gone", content: "Orphan text." }] },
+test("pageSections keeps tables in the text and code in its own field", () => {
+  const [, exitCodes, errors] = pageSections(SCRIPTING);
+  assert.match(exitCodes.content, /3 No project is selected/);
+  assert.equal(errors.content, "");
+  assert.match(errors.code, /ownership_verification_required/);
+  assert.match(errors.markdown, /^```json\n/);
+});
+
+test("pageSections ignores headings inside code and makes anchors the page did not give", () => {
+  const sections = pageSections({
+    page: { url: "/docs/x", title: "X" },
+    markdown: "```bash\n## not a heading\n```\n\n## What's `new`?\n\nText.",
+    headingIds: [],
+  });
+  assert.deepEqual(
+    sections.map((section) => section.url),
+    ["/docs/x", "/docs/x#whats-new"],
   );
-  assert.equal(sections.length, 1);
-  assert.equal(sections[0].content, "Orphan text.");
+  assert.match(sections[0].code, /not a heading/);
 });
 
 test("searchPages ranks the page about a topic above one that mentions it", async () => {
-  const db = await createSearchIndex(PAGES);
-  const pages = await searchPages(db, "lock");
-  assert.deepEqual(
-    pages.map((page) => page.url),
-    ["/docs/locks", "/docs/functions"],
-  );
-  assert.ok(pages[0].score > pages[1].score);
+  assert.deepEqual(await urls(PAGES, "lock"), ["/docs/locks", "/docs/functions"]);
+});
+
+test("searchPages does not rank a long page by its number of sections", async () => {
+  // Every section of the long page matches only through the title it shares.
+  // Unrelated pages give "sandbox" the weight of a rare word, as on the site.
+  const others = Array.from({ length: 200 }, (_, i) => ({
+    page: { url: `/docs/other-${i}`, title: `Other ${i}` },
+    markdown: `Topic ${i} covers storage, queues, and email.`,
+    headingIds: [],
+  }));
+  const filler = Array.from({ length: 40 }, (_, i) => `## Flag ${i}\n\nThe --flag-${i} option.`).join("\n\n");
+  const long = { page: { url: "/docs/sandbox-cli", title: "Sandbox CLI" }, markdown: filler, headingIds: [] };
+  const focused = {
+    page: { url: "/docs/sandbox", title: "Sandbox overview" },
+    markdown: "## Start a sandbox\n\nA sandbox runs one command in isolation.",
+    headingIds: [],
+  };
+  assert.equal((await urls([...others, long, focused], "sandbox"))[0], "/docs/sandbox");
 });
 
 test("searchPages ignores question words", async () => {
-  const db = await createSearchIndex(PAGES);
-  const pages = await searchPages(db, "How do I wait for a human approval?");
-  assert.equal(pages[0].url, "/blog/approvals");
+  const chatter = {
+    page: { url: "/docs/faq", title: "FAQ" },
+    markdown: "How do I do it? What do I do? How do you do that?",
+    headingIds: [],
+  };
+  assert.deepEqual(await urls([...PAGES, chatter], "How do I do what you do?"), []);
+  assert.equal((await urls([...PAGES, chatter], "How do I wait for a human approval?"))[0], "/blog/approvals");
+});
+
+test("searchPages matches whole words, in any form", async () => {
+  const codex = { page: { url: "/docs/codex", title: "Codex" }, markdown: "Use Codex with a client.", headingIds: [] };
+  assert.deepEqual(await urls([codex], "code cli"), []);
+  assert.deepEqual(await urls([codex], "clients"), ["/docs/codex"]);
+});
+
+test("searchPages finds facts in tables and identifiers in code", async () => {
+  assert.equal((await urls(PAGES, "exit code 3"))[0], "/docs/cli/scripting");
+  assert.equal((await urls(PAGES, "ownership_verification_required"))[0], "/docs/cli/scripting");
 });
 
 test("searchPages returns at most MAX_PAGES pages", async () => {
   const many = Array.from({ length: MAX_PAGES + 3 }, (_, i) => ({
     page: { url: `/docs/p${i}`, title: `Page ${i}` },
-    structuredData: { headings: [], contents: [{ content: "storage bucket" }] },
+    markdown: "storage bucket",
+    headingIds: [],
   }));
-  const pages = await searchPages(await createSearchIndex(many), "storage");
-  assert.equal(pages.length, MAX_PAGES);
+  assert.equal((await urls(many, "storage")).length, MAX_PAGES);
 });
 
-test("renderSearchMarkdown lists each page with its links and matching sections", async () => {
-  const db = await createSearchIndex(PAGES);
-  const markdown = render("renew lock", await searchPages(db, "renew lock"));
+test("searchPages drops Orama's word cache once it outgrows its limit", async () => {
+  const index = await createSearchIndex(PAGES);
+  const cache = index.db.tokenizer.normalizationCache;
+  await searchPages({ ...index, cacheLimit: cache.size + 1 }, "alpha beta gamma");
+  assert.equal(cache.size, 0);
+});
+
+test("excerpt shows the part of a section the query matches", () => {
+  const filler = Array.from({ length: 40 }, (_, i) => `Line ${i} says nothing much.`);
+  const markdown = [...filler, "The lease lasts thirty seconds.", ...filler].join("\n");
+  const text = excerpt(markdown, queryStems("lease"));
+  assert.match(text, /The lease lasts thirty seconds\./);
+  assert.ok(text.startsWith("…\n\n") && text.endsWith("\n\n…"));
+  assert.ok(text.length <= MAX_SECTION_LENGTH + 10);
+});
+
+test("excerpt keeps a table's header and closes a code block it cuts", () => {
+  const rows = Array.from({ length: 40 }, (_, i) => `| \`${i}\` | Meaning ${i} |`);
+  const table = excerpt(["| Code | Meaning |", "| --- | --- |", ...rows].join("\n"), queryStems("Meaning 30"));
+  assert.match(table, /\| Code \| Meaning \|\n\| --- \| --- \|\n/);
+
+  const code = Array.from({ length: 60 }, (_, i) => `echo step ${i}`);
+  const block = excerpt(["```bash", ...code, "```", "After."].join("\n"), queryStems("step 50"));
+  assert.match(block, /^…\n\n```\n/);
+  assert.equal(block.match(/```/g).length % 2, 0);
+});
+
+test("excerpt leaves out a fence that would open an empty code block", () => {
+  const prose = Array.from({ length: 12 }, () => "Volcano hosts the server for you.").join("\n");
+  const markdown = `${prose}\n\`\`\`text\n${"x".repeat(MAX_SECTION_LENGTH)}\n\`\`\``;
+  assert.doesNotMatch(excerpt(markdown, queryStems("server")), /```/);
+});
+
+test("excerpt cuts a long line around the match, at a word if it can", () => {
+  const line = `${"word ".repeat(200)}needle ${"word ".repeat(200)}`;
+  const text = excerpt(line, queryStems("needle"));
+  assert.match(text, /^… word .*needle.* …$/);
+  assert.ok(text.length <= MAX_SECTION_LENGTH + 4);
+  assert.match(excerpt(`y ${"x".repeat(MAX_SECTION_LENGTH + 100)}`, queryStems("x")), /^y x{10}/);
+});
+
+test("renderSearchMarkdown lists each page with its links, opening, and matching sections", async () => {
+  const markdown = render("renew lock", await searchPages(await createSearchIndex(PAGES), "renew lock"));
   assert.match(markdown, /^# Search results for: "renew lock"\n\n## Distributed locks \(score: \d+\.\d{3}\)\n/);
-  assert.match(markdown, new RegExp(`URL: ${SITE}/docs/locks\nMarkdown: ${SITE}/docs/locks.md\n\nLet one worker hold a lock.\n`));
+  assert.match(
+    markdown,
+    new RegExp(`URL: ${SITE}/docs/locks\nMarkdown: ${SITE}/docs/locks.md\n\nLet one worker hold a lock.\n\nLocks keep two workers off the same job.\n`),
+  );
   assert.match(markdown, new RegExp(`Section: \\[Renew a lock\\]\\(${SITE}/docs/locks#renew\\)\n\nCall renew before the lease runs out.\n`));
   assert.match(markdown, /\n---\n\n## Functions/);
 });
 
-test("renderSearchMarkdown cuts a long section at a word", () => {
-  const long = `${"word ".repeat(200)}end`;
-  const markdown = render("word", [
-    { url: "/docs/locks", score: 1, sections: [{ url: "/docs/locks", heading: "", content: long }] },
+test("renderSearchMarkdown escapes brackets in a section link", () => {
+  const markdown = render("x", [
+    { url: "/docs/locks", score: 1, opening: "", sections: [{ url: "/docs/locks#a", heading: "Arrays [] and \\", markdown: "" }] },
   ]);
-  const text = markdown.split("\n").find((line) => line.startsWith("word"));
-  assert.ok(text.endsWith("word …"));
-  assert.ok(text.length <= 602);
+  assert.match(markdown, /Section: \[Arrays \\\[\\\] and \\\\\]\(/);
 });
 
-test("renderSearchMarkdown skips pages it cannot describe and says when nothing matched", () => {
-  const markdown = render("nothing", [{ url: "/docs/removed", score: 1, sections: [] }]);
+test("renderSearchMarkdown says why nothing matched", () => {
+  const llms = `${SITE}/docs/llms.txt`;
   assert.equal(
-    markdown,
-    `# Search results for: "nothing"\n\nNo pages matched. Try other keywords, or read the list of every page at ${SITE}/docs/llms.txt.\n`,
+    render("zzz", [{ url: "/docs/removed", score: 1, opening: "", sections: [] }]),
+    `# Search results for: "zzz"\n\nNo pages matched. Try other keywords, or read the list of every page at ${llms}.\n`,
   );
-});
-
-test("decodeEntities turns Fumadocs' entities back into characters", () => {
-  assert.equal(decodeEntities("&#x2A;*bold**, a &lt;b&gt; &amp; &#42; &unknown; &#x110000;"), "**bold**, a <b> & * &unknown; &#x110000;");
+  assert.match(render("how do I", []), /only common words/);
 });
 
 test("agentSearchFields points at this site's search and its documentation", () => {

@@ -3,13 +3,15 @@
 // host such as Volcano runs the server from Next.js's file traces, not the
 // project tree, so an untraced read fails with ENOENT and the request with a
 // 500. The social card reads the logo from public/, which Next.js does not
-// trace on its own; next.config.ts names it.
+// trace on its own; next.config.ts names it. The agent search reads content/.
 import fs from "node:fs";
 import path from "node:path";
 
 const required = {
   "app/docs/opengraph-image/route.js": ["public/docs/design/logo-mark.svg"],
   "app/docs/twitter-image/route.js": ["public/docs/design/logo-mark.svg"],
+  // The agent search indexes each page's markdown, read from content/.
+  "app/.well-known/search/route.js": ["content/cli/docs-search.md", "content/platform/index.md"],
 };
 
 let failed = false;
