@@ -537,7 +537,7 @@ LavaFlow is not available in local mode.
 | `autonomy`                | `diagnose_only` stops at a diagnosis. `open_pr` may also open a pull request with a fix, and never merges it. `merge` may also merge the fix; see [Merge fixes](#merge-fixes)   | `open_pr` |
 | `merge_policy`            | Fixes LavaFlow never merges with `autonomy: merge`; see [Merge fixes](#merge-fixes)                                                                                             |           |
 | `code_quality`            | `enabled`: whether LavaFlow reviews the code each frontend production deploy changes; see [Code Quality](#code-quality)                                                         | `false`   |
-| `allow_ungated_workflows` | Open a fix's pull request even where a workflow could run it with the repository's secrets before a person approves it. See [Allow ungated workflows](#allow-ungated-workflows) | `false`   |
+| `allow_ungated_workflows` | Allow [normal repository CI](#allow-ungated-workflows) for fixes you merge and for eligible fixes from connected reports in `merge` mode. The grant applies to the connected GitHub repository and App installation. | `false` |
 
 `PATCH` changes only the settings you send; send `project_id` and at least one
 setting. A setting you omit
@@ -565,6 +565,7 @@ whether your credential can change the rest.
 | `404`  |                       | The project doesn't exist, you can't read it, or it is being deleted                                                                                                                                                                                                                                       |
 | `404`  | `feature_unavailable` | LavaFlow is not available to the project; see [Check availability](#check-availability)                                                                                                                                                                                                                    |
 | `409`  |                       | The settings, or the project's repository, kept changing while the save checked them. Nothing was saved; send it again                                                                                                                                                                                     |
+| `409` | `repository_changed` | The current repository or GitHub App installation differs from `expected_repository`. Nothing was saved. Review the new connection before granting permission again. |
 | `413`  |                       | The body is over 128 KiB                                                                                                                                                                                                                                                                                   |
 | `429`  |                       | The owner's GitHub push access was checked too often this hour. Nothing was saved; retry after `Retry-After`                                                                                                                                                                                               |
 | `503`  |                       | The owner's GitHub push access couldn't be checked now. Nothing was saved; retry after `Retry-After`                                                                                                                                                                                                       |
@@ -1048,7 +1049,7 @@ LavaFlow holds a fix for these reasons:
 | `person_commits`               | Someone other than LavaFlow pushed to the fix's branch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `rules_bypass`                 | The Volcano GitHub App can bypass a ruleset on the base branch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `unchecked_rules` | The base branch has a rule LavaFlow doesn't check, such as required signatures. |
-| `ungated_workflows`            | The fix opened past workflows that can run it with the repository's secrets before a person approves it, as the project's owner allowed, or LavaFlow couldn't check its workflows; see [Allow ungated workflows](#allow-ungated-workflows). Or, when LavaFlow was about to start its CI or add it to a merge queue, a workflow could run it with those secrets, or LavaFlow couldn't read one; see [Check before CI starts](#check-before-ci-starts). Or another reason held the fix before its CI started, and that check found such a workflow or couldn't finish |
+| `ungated_workflows` | A workflow could run the fix with repository credentials before a person approves it, or LavaFlow could not complete its workflow check. This can hold a fix before CI starts or before LavaFlow adds it to a merge queue. See [Check before CI starts](#check-before-ci-starts). |
 | `ci_outside_actions`           | When LavaFlow was about to start its CI, the repository could run CI or previews outside GitHub Actions; see [Check before CI starts](#check-before-ci-starts)                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `commit_convention`            | LavaFlow can't write a title that meets your repository's [commit convention](#match-your-commit-conventions)                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `lineage_undoes_parent`        | The fix follows up an earlier LavaFlow fix and deletes or changes lines that fix added; see [Fix lineage](#fix-lineage)                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -2029,7 +2030,7 @@ Each run in `GET /lavaflow/runs` and `GET /lavaflow/runs/{run_id}` carries
 
 ## Gate workflows that run a fix
 
-On the guarded publication path, LavaFlow holds a fix if a job could run it with your repository's secrets before a person approves it. The
+When LavaFlow checks workflows before opening a fix, it holds the fix if a job could run it with your repository's secrets before a person approves it. The
 run finishes as `completed` with `pull_request_skipped` set to
 `ungated_workflows`, no pull request opens, and the fix stays on the run. The
 run's `held_workflows` lists each such job. Gate each one on a label a person
@@ -2321,9 +2322,9 @@ that runs CI, or merge it with a message that does.
 
 ### Allow ungated workflows
 
-Allow normal repository CI for eligible LavaFlow fixes by setting `allow_ungated_workflows` to `true`. The project's `lavaflow.repository_ci` capability reports availability. The project owner grants permission for the connected repository and GitHub App installation.
+Set `allow_ungated_workflows` to `true` if you want your repository to run normal CI on fixes you review and merge. The project's `lavaflow.repository_ci` capability reports availability. The project owner grants permission for the connected repository and GitHub App installation.
 
-The owner must use a live `volcano login` or dashboard session, or a platform token with an expiry. Their GitHub account must have push access to the repository. To grant permission for the repository and installation the owner reviewed, use their numeric IDs:
+The owner must use a live `volcano login` or dashboard session, or a platform token with an expiry. Their GitHub account must have push access to the repository. Use the numeric `repo_id` and `repo_installation_id` from the `repository` object in `GET /lavaflow/settings`. The optional `expected_repository` field checks that the connection still matches the one the owner reviewed. A request that omits it applies to the current connection.
 
 ```bash
 curl -X PATCH "https://api.volcano.dev/lavaflow/settings" \
@@ -2334,11 +2335,13 @@ curl -X PATCH "https://api.volcano.dev/lavaflow/settings" \
 
 If the connection changed, the API returns `409 repository_changed`. Check the current connection and obtain the owner's approval for it before sending a new grant. A project access token, a platform token without an expiry, or anyone other than the project owner gets `403 person_required`. The owner can revoke the grant with `allow_ungated_workflows: false`.
 
-For eligible fixes, the grant lets LavaFlow open pull requests without scanning workflows for approval gates or adding a CI-skip marker. Your repository decides which jobs can run, including jobs outside GitHub Actions, and which credentials those jobs can use. Review those settings before granting permission. A job that runs unreviewed changes can expose secrets if it gives that code access to them. Retain [person-controlled workflow gates](#gate-workflows-that-run-a-fix) for jobs that need them.
+For fixes you review and merge, the grant lets LavaFlow open pull requests without scanning workflows for approval gates or adding a CI-skip marker. Your repository decides which jobs can run, including jobs outside GitHub Actions, and which credentials those jobs can use. LavaFlow writes fixes from inputs such as error logs that your users can influence. Review your workflows before granting permission and keep [person-controlled gates](#gate-workflows-that-run-a-fix) on jobs that give unreviewed code access to secrets.
 
-In `merge` mode, eligible fixes from connected issue sources can use this grant for repository CI. LavaFlow checks the source authorization and repository revision, and the project's merge policy and repository requirements still apply.
+In `merge` mode, a fix from a connected report such as a Slack report can use the same grant once LavaFlow verifies the report's authorization and repository revision. The project's merge policy and the repository's required checks and approvals still apply.
 
 Changing the repository or GitHub App installation clears the grant. Revoking it affects future writes. Existing pull requests and CI runs continue under the repository's controls. Project access tokens and `volcano-config.yaml` cannot grant this permission.
+
+When LavaFlow records workflow exceptions on an opened pull request, the run's `ungated_workflows` field lists the first job recorded for each branch or commit it checked. The field is `null` when no exceptions were recorded, including for pull requests opened with normal repository CI.
 
 ### Open a held fix yourself
 

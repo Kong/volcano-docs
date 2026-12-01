@@ -253,7 +253,6 @@ moment you upgrade. You do not have to set them up twice.
 | Database query logs                                                                 | Kept; new queries stop being recorded, and query insights stop being readable                 |
 | Database compute size                                                               | Shrunk to the HOBBY size, and restored when you upgrade. No downtime, no data loss            |
 | [Custom domains](../frontends/overview.md#custom-domains) past one per frontend     | Kept; only one serves                                                                         |
-| [LavaFlow](lavaflow.md) settings                                                    | Kept; no run or Code Quality scan starts, and a fix waiting to merge stops and is left to you |
 
 A frontend with more custom domains than HOBBY allows keeps all of them, with
 their certificates and redirects. Its oldest active domain that serves the
@@ -261,8 +260,9 @@ frontend keeps serving, and the others, redirects included, answer `404` until
 you upgrade. To choose which domain serves instead, remove the others; removing
 a domain is always allowed, while adding one past the limit returns `403`.
 
-Five things are not parked:
+Other settings and resources follow these rules.
 
+- **[LavaFlow](lavaflow.md).** LavaFlow keeps each project's settings after a downgrade to HOBBY. New runs use the HOBBY allowance.
 - **Region selection.** A project pinned to a subset of regions keeps that
   subset, because widening it would copy your data into regions you excluded.
   Select all regions yourself before you downgrade.

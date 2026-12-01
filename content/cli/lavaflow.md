@@ -262,27 +262,15 @@ Fix:
 
 ### Allow ungated workflows
 
-By default, LavaFlow doesn't open a fix's pull request where a workflow in
-the repository could run it, or put its text into a command, with the
-repository's secrets before a person approves it: the fix stays on its run
-instead. Only the project's owner can turn that on, signed in as a person:
-with `volcano login`, or another platform token that expires. It applies to the
-repository the project is connected to now, while their GitHub account can push
-to it:
+Grant [normal repository CI](/platform/guides/lavaflow#allow-ungated-workflows) for fixes you review and merge. Only the Volcano project owner can grant it. Use `volcano login` or a platform token with an expiry. The owner's GitHub account must have push access to the connected repository.
 
 ```bash
 volcano cloud lavaflow settings set --allow-ungated-workflows true
 ```
 
-Workflows in the repository may then run LavaFlow's pull requests, or put
-their text into commands, with the repository's secrets before a person
-reviews them. LavaFlow writes those changes from the project's error logs,
-which its users can influence. Turn it on only if those workflows keep secrets
-away from untrusted code; gating them on a label a person adds is safer.
+The command grants permission for the current repository and GitHub App installation. Use the linked API example with `expected_repository` when the grant must match a specific repository and installation you already reviewed.
 
-Connecting the project to another repository, or disconnecting it, turns the
-setting off, and connecting the first repository again doesn't turn it back
-on.
+With the grant, the repository decides which CI jobs run and which credentials they use. LavaFlow writes fixes from inputs such as error logs that users can influence. Review your workflows and retain person-controlled gates on jobs that give unreviewed code access to secrets. Changing or disconnecting the repository, or changing the App installation, clears the grant.
 
 `settings set` prints that warning and asks before it turns the setting on.
 `--yes` skips the question but still prints the warning, on stderr, so
@@ -297,7 +285,7 @@ LavaFlow, so the command turns LavaFlow off too and says so on stderr.
 `status` and `settings` show it as `Ungated workflows:`, `allowed for the
 connected repository` or `not allowed`.
 
-When a run's pull request opened past ungated workflows, `show` lists the
+When LavaFlow recorded workflow exceptions on the run's pull request, `show` lists the
 first ungated workflow job on each branch or commit LavaFlow checked: its file,
 the branch or commit whose workflows run it, the job and the event that runs
 it. Other jobs on the same branch or commit may run the pull request too.
