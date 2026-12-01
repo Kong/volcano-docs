@@ -143,6 +143,43 @@ test("pageSections ignores headings inside code and makes anchors the page did n
   assert.match(sections[0].code, /not a heading/);
 });
 
+test("pageSections anchors a page with an H1 in its body", () => {
+  const sections = pageSections({
+    page: { url: "/docs/example", title: "Example" },
+    markdown: "# Example README\n\nIntro.\n\n## Setup\n\nRun it.",
+    headingIds: ["example-readme", "setup"],
+  });
+  assert.deepEqual(
+    sections.map((section) => section.url),
+    ["/docs/example", "/docs/example#example-readme", "/docs/example#setup"],
+  );
+});
+
+test("pageSections makes missing anchors the way github-slugger does", () => {
+  const sections = pageSections({
+    page: { url: "/docs/x", title: "X" },
+    markdown: "## 🎯 Python data\n\n## Home (/)\n\n## Setup\n\n## Setup\n\n## The `run` [command](/cli)",
+    headingIds: [],
+  });
+  assert.deepEqual(
+    sections.slice(1).map((section) => section.url.split("#")[1]),
+    ["-python-data", "home-", "setup", "setup-1", "the-run-command"],
+  );
+  assert.equal(sections.at(-1).heading, "The run command");
+});
+
+test("pageSections keeps a code fence of another kind inside a code block", () => {
+  const sections = pageSections({
+    page: { url: "/docs/x", title: "X" },
+    markdown: "~~~markdown\n```\n## Not a heading\n```\n~~~\n\n## Real heading\n\nText.",
+    headingIds: ["real-heading"],
+  });
+  assert.deepEqual(
+    sections.map((section) => section.url),
+    ["/docs/x", "/docs/x#real-heading"],
+  );
+});
+
 test("searchPages ranks the page about a topic above one that mentions it", async () => {
   assert.deepEqual(await urls(PAGES, "lock"), ["/docs/locks", "/docs/functions"]);
 });
@@ -179,6 +216,17 @@ test("searchPages matches whole words, in any form", async () => {
   const codex = { page: { url: "/docs/codex", title: "Codex" }, markdown: "Use Codex with a client.", headingIds: [] };
   assert.deepEqual(await urls([codex], "code cli"), []);
   assert.deepEqual(await urls([codex], "clients"), ["/docs/codex"]);
+});
+
+test("searchPages finds hyphenated words and possessives by their parts", async () => {
+  const rls = {
+    page: { url: "/docs/rls", title: "Row-Level Security" },
+    markdown: "Each project's policies decide who can sign-in.",
+    headingIds: [],
+  };
+  assert.deepEqual(await urls([rls], "row level"), ["/docs/rls"]);
+  assert.deepEqual(await urls([rls], "project policies"), ["/docs/rls"]);
+  assert.deepEqual(await urls([rls], "sign in"), ["/docs/rls"]);
 });
 
 test("searchPages finds facts in tables and identifiers in code", async () => {
@@ -218,8 +266,39 @@ test("excerpt keeps a table's header and closes a code block it cuts", () => {
 
   const code = Array.from({ length: 60 }, (_, i) => `echo step ${i}`);
   const block = excerpt(["```bash", ...code, "```", "After."].join("\n"), queryStems("step 50"));
-  assert.match(block, /^…\n\n```\n/);
+  assert.match(block, /^…\n\n```bash\n/);
   assert.equal(block.match(/```/g).length % 2, 0);
+});
+
+test("excerpt matches lines by the index's stems, not by letters", () => {
+  const filler = Array.from({ length: 40 }, (_, i) => `Line ${i} throws an arrow at a rapid target.`);
+  const markdown = [...filler, "Each policy approves one library.", ...filler].join("\n");
+  assert.match(excerpt(markdown, queryStems("policies approving libraries")), /Each policy approves one library\./);
+  assert.deepEqual(queryStems("How do I approve approvals?"), ["approv"]);
+});
+
+test("excerpt gives a table its header when the window starts on the separator", () => {
+  // The header row is too long to grow the window into, so the window starts
+  // on the separator row.
+  const header = `| Name ${"padding ".repeat(60)}| Value |`;
+  const rows = Array.from({ length: 30 }, (_, i) => `| row ${i} | value ${i} |`);
+  const text = excerpt(["Intro.", "", header, "|---|---|", ...rows].join("\n"), queryStems("row 0"));
+  assert.ok(text.includes(`${header}\n|---|---|\n| row 0 |`), text.slice(0, 120));
+});
+
+test("excerpt counts a table's header in its budget", () => {
+  const wide = `| ${"Header ".repeat(40)}|`;
+  const rows = Array.from({ length: 30 }, (_, i) => `| target row ${i} ${"cell ".repeat(10)}|`);
+  const text = excerpt([wide, "|---|", ...rows].join("\n"), queryStems("target row 20"));
+  assert.match(text, /^…\n\n\| Header/);
+  assert.ok(text.length <= MAX_SECTION_LENGTH + 20, `excerpt is ${text.length} characters`);
+});
+
+test("excerpt keeps a long code line inside its block and a long row under its header", () => {
+  const code = ["```bash", `# target ${"a ".repeat(600)}`, "```"].join("\n");
+  assert.match(excerpt(code, queryStems("target")), /^```bash\n# target .* …\n```$/s);
+  const table = ["| Key | Meaning |", "|---|---|", `| target | ${"word ".repeat(300)}|`].join("\n");
+  assert.match(excerpt(table, queryStems("target")), /^\| Key \| Meaning \|\n\|---\|---\|\n\| target /);
 });
 
 test("excerpt leaves out a fence that would open an empty code block", () => {
@@ -245,6 +324,19 @@ test("renderSearchMarkdown lists each page with its links, opening, and matching
   );
   assert.match(markdown, new RegExp(`Section: \\[Renew a lock\\]\\(${SITE}/docs/locks#renew\\)\n\nCall renew before the lease runs out.\n`));
   assert.match(markdown, /\n---\n\n## Functions/);
+});
+
+test("renderSearchMarkdown does not repeat a description the page opens with", () => {
+  const markdown = render("x", [
+    {
+      url: "/docs/locks",
+      score: 1,
+      opening: "Let one worker hold a lock.\n\nLocks keep two workers off the same job.",
+      sections: [],
+    },
+  ]);
+  assert.equal(markdown.match(/Let one worker hold a lock\./g).length, 1);
+  assert.match(markdown, /Locks keep two workers off the same job\./);
 });
 
 test("renderSearchMarkdown escapes brackets in a section link", () => {

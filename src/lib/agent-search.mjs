@@ -102,26 +102,65 @@ export function parseSearchQuery(url) {
  *   `headingIds` are the anchors of its headings in order.
  */
 
-const HEADING = /^#{2,6}\s+(.+?)\s*#*\s*$/;
-const FENCE = /^\s*(```|~~~)/;
+const HEADING = /^#{1,6}\s+(.+?)\s*#*\s*$/;
+const FENCE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
 
-/** @param {string} line */
-function isFence(line) {
-  return FENCE.test(line);
+/**
+ * For each line, whether it is in a code block (its fences included) and the
+ * fence that opened that block. As in CommonMark, a block closes only on a
+ * bare fence of the same character at least as long as the one that opened
+ * it, so a ```js line inside a ~~~ block is code, not a fence.
+ *
+ * @param {string[]} lines
+ * @returns {{ inCode: boolean, fence: boolean, opener?: string, marker?: string }[]}
+ */
+function codeBlocks(lines) {
+  let open = null;
+  return lines.map((line) => {
+    const fence = FENCE.exec(line);
+    if (open) {
+      const state = { inCode: true, fence: false, opener: open.line, marker: open.marker };
+      const closes = fence && fence[1][0] === open.marker[0] && fence[1].length >= open.marker.length && fence[2].trim() === "";
+      if (closes) {
+        open = null;
+        state.fence = true;
+      }
+      return state;
+    }
+    if (!fence) return { inCode: false, fence: false };
+    open = { line, marker: fence[1] };
+    return { inCode: true, fence: true, opener: line, marker: fence[1] };
+  });
 }
 
 /**
- * An anchor for a heading the page's own anchors do not cover, made the way
- * Fumadocs makes them.
+ * A heading's text as a reader sees it: link text without its target, no code
+ * ticks or emphasis.
  *
- * @param {string} text
+ * @param {string} heading
  */
-function slug(text) {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-    .trim()
-    .replace(/\s/g, "-");
+function headingText(heading) {
+  return heading
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/`/g, "")
+    .replace(/(\*\*|__)/g, "")
+    .trim();
+}
+
+/**
+ * Anchors for headings the page's own anchors do not cover, made the way
+ * github-slugger (which Fumadocs uses) makes them: punctuation dropped, spaces
+ * to hyphens, nothing trimmed, and a repeated heading numbered.
+ */
+function slugger() {
+  const used = new Set();
+  return function slug(text) {
+    const base = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+    let id = base;
+    for (let count = 1; used.has(id); count += 1) id = `${base}-${count}`;
+    used.add(id);
+    return id;
+  };
 }
 
 /**
@@ -148,23 +187,24 @@ function searchableText(markdown) {
  */
 export function pageSections({ page, markdown, headingIds }) {
   const sections = [{ id: "", heading: "", lines: [], prose: [], code: [] }];
-  let inFence = false;
-  for (const line of markdown.split("\n")) {
-    const fence = isFence(line);
-    if (fence) inFence = !inFence;
-    const heading = !inFence && HEADING.exec(line);
+  const lines = markdown.split("\n");
+  codeBlocks(lines).forEach(({ inCode, fence }, index) => {
+    const line = lines[index];
+    const heading = !inCode && HEADING.exec(line);
     if (heading) {
-      sections.push({ id: "", heading: heading[1], lines: [], prose: [], code: [] });
-      continue;
+      sections.push({ id: "", heading: headingText(heading[1]), lines: [], prose: [], code: [] });
+      return;
     }
-    sections.at(-1).lines.push(line);
-    if (inFence && !fence) sections.at(-1).code.push(line);
-    if (!inFence && !fence) sections.at(-1).prose.push(line);
-  }
+    const section = sections.at(-1);
+    section.lines.push(line);
+    if (inCode && !fence) section.code.push(line);
+    if (!inCode) section.prose.push(line);
+  });
   const headings = sections.slice(1);
   // Both lists come from the same source, so they line up unless a heading
   // is one Fumadocs does not anchor.
   const aligned = headingIds.length === headings.length;
+  const slug = slugger();
   headings.forEach((section, index) => {
     section.id = slug(section.heading);
     if (aligned) section.id = headingIds[index];
@@ -187,6 +227,27 @@ export function pageSections({ page, markdown, headingIds }) {
   });
 }
 
+// Orama's English tokenizer keeps hyphens and apostrophes inside a word, so
+// "row-level" would not match "row" and "project's" would not match
+// "project". Text is indexed with each such word both whole and in parts, so
+// "row level" finds it. A query keeps it whole: split, an identifier such as
+// X-Volcano-Execution-Name would rank by its common parts instead of by the
+// rare whole. Orama names the property when it indexes and not when it
+// searches.
+const JOINED = /[-'\u2019]/;
+
+function stemmingTokenizer() {
+  const tokenizer = components.tokenizer.createTokenizer({ stemming: true, stopWords: STOP_WORDS });
+  const tokenize = tokenizer.tokenize;
+  tokenizer.tokenize = (text, language, property, ...rest) => {
+    const whole = tokenize(String(text), language, property, ...rest);
+    if (property === undefined || !JOINED.test(String(text))) return whole;
+    const parts = tokenize(String(text).replaceAll(new RegExp(JOINED, "g"), " "), language, property, ...rest);
+    return [...new Set([...whole, ...parts])];
+  };
+  return tokenizer;
+}
+
 // Orama matches a query word as a prefix, so "code" also finds "codex" and
 // "cli" finds "client": right for a search box that runs as you type, wrong for
 // an agent that sends whole words. Ending every word with a character the
@@ -195,10 +256,19 @@ export function pageSections({ page, markdown, headingIds }) {
 const WORD_END = "$";
 
 function wholeWordTokenizer() {
-  const tokenizer = components.tokenizer.createTokenizer({ stemming: true, stopWords: STOP_WORDS });
+  const tokenizer = stemmingTokenizer();
   const tokenize = tokenizer.tokenize;
   tokenizer.tokenize = (...args) => tokenize(...args).map((token) => token + WORD_END);
   return tokenizer;
+}
+
+// Stems words the way the index does, whole and in parts, for finding the
+// lines of a section that match. Uncached: queries bring endless distinct words.
+const excerptTokenizer = stemmingTokenizer();
+
+/** @param {string} text */
+function stems(text) {
+  return excerptTokenizer.tokenize(text, undefined, "excerpt", false);
 }
 
 /**
@@ -268,52 +338,64 @@ export async function searchPages({ db, openings, cacheLimit }, query) {
 }
 
 /**
- * The query's words, for finding where in a section they appear. A word
- * matches by its first few letters, so "approval" finds "approvals".
+ * The query's words as the index stems them, for finding where in a section
+ * they appear: "approve" and "approvals" share a stem.
  *
  * @param {string} query
  */
 export function queryStems(query) {
-  const words = query.toLowerCase().split(/[^\p{L}\p{N}_-]+/u);
-  return [...new Set(words.filter((word) => word.length > 1 && !STOP_WORDS.includes(word)))].map((word) =>
-    word.slice(0, Math.max(3, word.length - 2)),
-  );
+  return [...new Set(stems(query))];
 }
 
 /**
  * @param {string} line
- * @param {string[]} stems
+ * @param {string[]} wanted
  */
-function matchCount(line, stems) {
-  const lower = line.toLowerCase();
-  return stems.filter((stem) => lower.includes(stem)).length;
+function matchCount(line, wanted) {
+  const found = new Set(stems(line));
+  return wanted.filter((stem) => found.has(stem)).length;
+}
+
+/** @param {string} line */
+function isTableRow(line) {
+  return /^\s*\|/.test(line);
+}
+
+/** @param {string} line */
+function isTableSeparator(line) {
+  return /^\s*\|[\s:|-]*-[\s:|-]*$/.test(line);
 }
 
 /**
- * Which lines of a section are inside a code block, fences included.
+ * The header and separator rows of the table that `index` is a row of, or
+ * none when the row is one of them.
  *
  * @param {string[]} lines
+ * @param {number} index
  */
-function codeLines(lines) {
-  let inFence = false;
-  return lines.map((line) => {
-    if (!isFence(line)) return inFence;
-    inFence = !inFence;
-    return true;
-  });
+function tableHeader(lines, index) {
+  if (!isTableRow(lines[index])) return [];
+  let header = index;
+  while (header > 0 && isTableRow(lines[header - 1])) header -= 1;
+  if (index <= header + 1 || !isTableSeparator(lines[header + 1])) return [];
+  return [lines[header], lines[header + 1]];
 }
 
 /**
  * A long line cut to the budget around the first word of the query in it.
  *
  * @param {string} line
- * @param {string[]} stems
+ * @param {string[]} wanted
+ * @param {number} budget
  */
-function lineWindow(line, stems, budget) {
-  const lower = line.toLowerCase();
-  const found = stems.map((stem) => lower.indexOf(stem)).filter((index) => index >= 0);
+function lineWindow(line, wanted, budget) {
   let at = 0;
-  if (found.length > 0) at = Math.min(...found);
+  for (const word of line.matchAll(/[\p{L}\p{N}_]+/gu)) {
+    if (stems(word[0]).some((stem) => wanted.includes(stem))) {
+      at = word.index;
+      break;
+    }
+  }
   let start = Math.max(0, at - Math.floor(budget / 3));
   if (start > 0) start = line.indexOf(" ", start) + 1;
   let end = Math.min(line.length, start + budget);
@@ -329,23 +411,34 @@ function lineWindow(line, stems, budget) {
 /**
  * The part of a section that best answers the query, at most about `budget`
  * characters: the line with the most query words, grown by its neighbours.
- * Prose beats code, which counts half. A table keeps its header row and a code
- * block its fences, so the excerpt is still valid markdown.
+ * Prose beats code, which counts half. A table row keeps its table's header
+ * and a code line its block's fences, so the excerpt is still valid markdown.
  *
  * @param {string} markdown
- * @param {string[]} stems
+ * @param {string[]} wanted the query's stems, from queryStems
  * @param {number} [budget]
  */
-export function excerpt(markdown, stems, budget = MAX_SECTION_LENGTH) {
+export function excerpt(markdown, wanted, budget = MAX_SECTION_LENGTH) {
   if (markdown.length <= budget) return markdown;
   const lines = markdown.split("\n");
-  const inCode = codeLines(lines);
-  const weights = lines.map((line, index) => matchCount(line, stems) / (inCode[index] ? 2 : 1));
+  const blocks = codeBlocks(lines);
+  const weights = lines.map((line, index) => matchCount(line, wanted) / (blocks[index].inCode ? 2 : 1));
   let best = 0;
   weights.forEach((weight, index) => {
     if (weight > weights[best]) best = index;
   });
-  if (lines[best].length > budget) return lineWindow(lines[best], stems, budget);
+
+  const header = tableHeader(lines, best);
+  const reserved = header.reduce((sum, line) => sum + line.length + 1, 0);
+  const room = Math.max(budget - reserved, Math.floor(budget / 2));
+
+  if (lines[best].length > room) {
+    const cut = lineWindow(lines[best], wanted, room);
+    const block = blocks[best];
+    if (block.inCode && !block.fence) return `${block.opener.trim()}\n${cut}\n${block.marker}`;
+    if (header.length > 0) return [...header, cut].join("\n");
+    return cut;
+  }
 
   let start = best;
   let end = best + 1;
@@ -353,45 +446,62 @@ export function excerpt(markdown, stems, budget = MAX_SECTION_LENGTH) {
   let grew = true;
   while (grew) {
     grew = false;
-    if (end < lines.length && length + lines[end].length + 1 <= budget) {
+    if (end < lines.length && length + lines[end].length + 1 <= room) {
       length += lines[end].length + 1;
       end += 1;
       grew = true;
     }
-    if (start > 0 && length + lines[start - 1].length + 1 <= budget) {
+    if (start > 0 && length + lines[start - 1].length + 1 <= room) {
       start -= 1;
       length += lines[start].length + 1;
       grew = true;
     }
   }
 
-  // A window that ends on the fence opening a block, or starts on the one
-  // closing it, would show an empty code block; leave that fence out.
-  let fencesBefore = lines.slice(0, start).filter(isFence).length;
-  if (end - start > 1 && isFence(lines[start]) && fencesBefore % 2 === 1) {
+  // Leave out a fence that would open an empty block at the end of the window
+  // or close one at its start, and a table header whose rows all fall outside.
+  if (end - start > 1 && blocks[start].fence && blocks[start].inCode && start > 0 && blocks[start - 1].inCode && !blocks[start - 1].fence) {
     start += 1;
-    fencesBefore += 1;
   }
-  if (end - start > 1 && isFence(lines[end - 1]) && (fencesBefore + lines.slice(start, end).filter(isFence).length) % 2 === 1) {
-    end -= 1;
-  }
+  if (end - start > 1 && blocks[end - 1].fence && end < lines.length && blocks[end].inCode) end -= 1;
+  while (end - start > 1 && end > best + 1 && isTableRow(lines[end - 1]) && end < lines.length && isTableSeparator(lines[end])) end -= 1;
+  while (end - start > 2 && end > best + 2 && isTableSeparator(lines[end - 1]) && !isTableRow(lines[end] ?? "")) end -= 2;
 
   const window = lines.slice(start, end);
-  // A table row needs the table's header and separator rows above it.
-  if (lines[start].startsWith("|") && start > 0 && lines[start - 1].startsWith("|")) {
-    let header = start;
-    while (header > 0 && lines[header - 1].startsWith("|")) header -= 1;
-    if (header + 2 <= start) window.unshift(lines[header], lines[header + 1]);
-  }
-  // Reopen or close a code block the window starts or ends inside of.
-  const endsInCode = (fencesBefore + window.filter(isFence).length) % 2 === 1;
-  if (fencesBefore % 2 === 1) window.unshift("```");
-  if (endsInCode) window.push("```");
+  // A window that starts inside a table needs the table's header rows.
+  const missingHeader = tableHeader(lines, start).filter((row) => !window.includes(row));
+  if (isTableSeparator(lines[start])) missingHeader.splice(0, missingHeader.length, ...tableHeader(lines, start + 1).slice(0, 1));
+  window.unshift(...missingHeader);
+  // Reopen a code block the window starts inside of, and close one it ends in.
+  const first = blocks[start];
+  if (first.inCode && !(first.fence && first.opener === lines[start])) window.unshift(first.opener.trim());
+  const last = blocks[end - 1];
+  const closesItself = last.fence && last.opener !== lines[end - 1];
+  if (last.inCode && !closesItself) window.push(last.marker);
 
   let text = window.join("\n").trim();
   if (start > 0) text = `…\n\n${text}`;
   if (end < lines.length) text = `${text}\n\n…`;
   return text;
+}
+
+/** @param {string} text */
+function comparable(text) {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+/**
+ * A page's opening without a first paragraph that only repeats its
+ * description, which the result already shows.
+ *
+ * @param {string} opening
+ * @param {string | undefined} description
+ */
+function withoutDescription(opening, description) {
+  if (!description) return opening;
+  const [first, ...rest] = opening.split(/\n\s*\n/);
+  if (comparable(first) !== comparable(description)) return opening;
+  return rest.join("\n\n").trim();
 }
 
 /** @param {string} text */
@@ -425,7 +535,8 @@ export function renderSearchMarkdown({ query, pages, describePage, absoluteUrl, 
   const sections = found.map(({ url, score, info, opening, sections: matched }) => {
     let section = `## ${info.title} (score: ${score.toFixed(3)})\n\nURL: ${absoluteUrl(url)}\nMarkdown: ${markdownUrl(url)}\n`;
     if (info.description) section += `\n${info.description}\n`;
-    if (opening) section += `\n${excerpt(opening, stems, MAX_OPENING_LENGTH)}\n`;
+    const intro = withoutDescription(opening, info.description);
+    if (intro) section += `\n${excerpt(intro, stems, MAX_OPENING_LENGTH)}\n`;
     for (const match of matched.slice(0, MAX_SECTIONS_PER_PAGE)) {
       if (match.heading) section += `\nSection: [${linkText(match.heading)}](${absoluteUrl(match.url)})\n`;
       if (match.markdown) section += `\n${excerpt(match.markdown, stems)}\n`;
