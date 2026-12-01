@@ -19,6 +19,10 @@ enforces them.
   serves only Markdown pages, so files such as YAML or source code under
   `content/` are not reachable by URL; `pnpm check:links` fails on links to
   them.
+- Moving or renaming a page, or rewording a sentence, can break a query in
+  `scripts/agent-search-queries.json`, which scores the search agents use.
+  `pnpm test:docs` names the query; update its `expected` URL or `answer` in
+  the same change.
 
 ## Writing
 

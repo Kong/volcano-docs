@@ -14,8 +14,8 @@ async function pageStructuredData(page: Page): Promise<StructuredData> {
   const data = page.data as Page["data"] & {
     structuredData?: StructuredData | (() => Promise<StructuredData>);
   };
-  const structuredData =
-    typeof data.structuredData === "function" ? await data.structuredData() : data.structuredData;
+  let structuredData = data.structuredData;
+  if (typeof structuredData === "function") structuredData = await structuredData();
   if (!structuredData) throw new Error(`agent search: no structured data for ${page.url}`);
   return structuredData;
 }

@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from "fumadocs-ui/components/ui/popover";
 import { Copy, ChevronDown, Bot, Sparkles, Terminal, Box } from "lucide-react";
+import { withoutFrontMatter } from "@/lib/front-matter.mjs";
 import { markdownPath } from "@/lib/site-routes.mjs";
 
 type CopyPageDropdownProps = {
@@ -35,7 +36,7 @@ export function CopyPageDropdown({ url }: CopyPageDropdownProps) {
 
   async function copyForLlm() {
     const res = await fetch(markdownPath(url));
-    const markdown = await res.text();
+    const markdown = withoutFrontMatter(await res.text());
     await navigator.clipboard.writeText(markdown);
     setCopied(true);
     setTimeout(function resetCopied() {

@@ -11,20 +11,23 @@
 // CI catches a ranking change that makes search worse.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const QUERIES_PATH = path.join(import.meta.dirname, "agent-search-queries.json");
 
 // About five points under the scores when the set was written (hit@1 0.63,
-// hit@3 0.76, MRR 0.71, answered 0.56), so an edit to the docs does not fail
-// CI but a ranking change that makes search worse does. Raise them when
-// ranking improves.
+// hit@3 0.76, MRR 0.71, answered 0.56), so small shifts in ranking from new
+// docs do not fail CI but a ranking change that makes search worse does.
+// Raise them when ranking improves.
 //
 // The queries were written from the docs alone, by someone who had not seen
 // the ranking code, and half were held back until tuning was done. Tuning
 // against them makes the scores flatter the search: to judge a ranking change,
-// also write a few new queries it has not seen. A query whose page moved or
-// whose answer was reworded fails as a miss; update it with the docs.
+// also write a few new queries it has not seen. A query whose page moves or
+// whose answer is reworded would quietly score as a miss, so
+// eval-agent-search.test.mjs fails `pnpm test:docs` instead: update the query
+// in the same change as the docs (see spec/writing.md).
 export const THRESHOLDS = { hit1: 0.58, hit3: 0.7, mrr: 0.65, answered: 0.5 };
 
 /**
@@ -43,12 +46,24 @@ export function plainText(text) {
 }
 
 /**
- * The ranked page paths and the full text of a search response.
+ * The ranked page paths and the full text of a search response. A result's
+ * URL is the `URL:` line right under its `## Title (score: …)` heading; the
+ * same lines quoted inside an excerpt's code block are not results.
  *
  * @param {string} markdown
  */
 export function parseResults(markdown) {
-  const urls = [...markdown.matchAll(/^URL: (\S+)$/gm)].map((match) => new URL(match[1]).pathname);
+  const urls = [];
+  let inFence = false;
+  let afterResultHeading = false;
+  for (const line of markdown.split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    if (inFence) continue;
+    const url = /^URL: (\S+)$/.exec(line);
+    if (afterResultHeading && url && URL.canParse(url[1])) urls.push(new URL(url[1]).pathname);
+    if (/^## .+ \(score: [\d.]+\)$/.test(line)) afterResultHeading = true;
+    else if (line !== "") afterResultHeading = false;
+  }
   return { urls, text: plainText(markdown) };
 }
 
@@ -141,4 +156,5 @@ async function main() {
   if (failed.length > 0) process.exit(1);
 }
 
-if (import.meta.main) await main();
+// import.meta.main needs Node 24.2; package.json allows any Node 24.
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

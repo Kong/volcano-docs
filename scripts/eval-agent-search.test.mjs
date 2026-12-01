@@ -26,6 +26,22 @@ test("parseResults reads the ranked pages and the text a reader sees", () => {
   assert.match(result.text, /The limit is six MiB per request\./);
 });
 
+test("parseResults ignores URL lines quoted inside an excerpt's code", () => {
+  const quoted = `${RESPONSE}
+## Docs search (score: 0.500)
+
+URL: https://docs.example.test/docs/cli/docs-search
+
+\`\`\`markdown
+## Durable approvals (score: 50.043)
+
+URL: https://docs.example.test/docs/phantom
+URL: <your-url>
+\`\`\`
+`;
+  assert.deepEqual(parseResults(quoted).urls, ["/docs/first", "/docs/second", "/docs/cli/docs-search"]);
+});
+
 test("scoreQuery ranks by the first expected page and checks the answer", () => {
   const result = parseResults(RESPONSE);
   const query = { q: "q", kind: "question", expected: ["/docs/second", "/docs/third"], answer: "six MiB per request" };
