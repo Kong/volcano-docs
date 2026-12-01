@@ -1006,6 +1006,42 @@ curl -H "Authorization: Bearer $VOLCANO_TOKEN" \
 
 A `git` entry after your direct deploy is the revert.
 
+## See deployments on GitHub
+
+Volcano records each deployment run on GitHub as a deployment of the run's
+commit to the `Production` environment, so the repository's Environments
+panel and the commit page show what deployed. GitHub shows these statuses:
+
+| Status        | When                                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `in_progress` | The run started deploying. Description `Deploying`                                                                                                         |
+| `success`     | The run succeeded. The description counts what deployed and what stayed unchanged, such as `Deployed 2, unchanged 1`                                       |
+| `failure`     | The run failed because of the commit or the project, such as `source_invalid` or `child_deploy_failed`. The description is `Failed:` and the run's message |
+| `error`       | The run failed on Volcano's side (`deploy_failed` or `max_attempts_exhausted`). Pushing again may succeed                                                  |
+| `inactive`    | The run started, then had nothing to deploy. The description is `Nothing deployed:` and the run's message                                                  |
+
+Descriptions longer than GitHub's 140 characters are cut short; the
+[deployment run](#check-deployment-runs) has the full message. A run that never
+starts deploying, because auto-deploy is off or a newer push superseded it,
+creates no GitHub deployment.
+
+Each status links back to Volcano. The deployment's log link opens the
+project's Git settings in the dashboard. On `success`, the environment URL is
+the default URL of the project's first serving frontend, by name; a custom
+domain is not used, and a project without a frontend has no environment URL.
+
+This needs the Volcano GitHub App's **Deployments** permission (read and
+write) on the installation that reaches the repository. If the installation
+has not granted it, for example because it was installed before the App asked
+for it, Volcano records nothing on GitHub and does not tell you; approve the
+App's updated permissions in the installation's settings on GitHub to turn it
+on.
+
+Recording on GitHub never affects the run. Volcano sends each status once, in
+the background: a status GitHub refuses or that fails is not retried, and it
+never delays, retries, or fails the deployment. A GitHub status can therefore
+be missing or stale; the run's own `status` is the record to trust.
+
 ## Make Git the only source of truth
 
 An ordinary production-branch push deploys the repository but does not disable
