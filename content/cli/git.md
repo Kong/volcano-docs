@@ -388,8 +388,10 @@ after 30 minutes, and the run carries on.
 When Volcano refuses the run, the command says why and what to do next: the
 project has no repository connected, the production branch has no commit, the
 Volcano GitHub App or the project owner's GitHub connection can no longer reach
-the repository, the owner's GitHub connection expired, or GitHub rate limited
-the request. It works with a project access token that is not read-only, so a
+the repository, the owner's GitHub connection expired, or the project or its
+owner used up the hour's budget of GitHub reads with the owner's token (or
+GitHub rate limited the read). When Volcano says when to try again, the
+command says so too. It works with a project access token that is not read-only, so a
 CI job or an agent can run it. See
 [Deploy without pushing](/platform/projects/git-deploy#deploy-without-pushing)
 for the API and its error codes.
