@@ -31,6 +31,8 @@ into an empty repository; Volcano pushes that first commit itself.
 - `production-branch`, `auto-deploy`, `functions`, `migrations` and `frontend` each change
   one thing about what a push deploys, and also work with a project access
   token.
+- `deploy` deploys the production branch's latest commit as a push would,
+  without pushing. It also works with a project access token.
 - What a push actually deploys is governed by the project's Git deploy settings,
   reported after a successful connect and listed by `volcano git status`. When
   a push deploys nothing, or no frontend, the report ends with the command that
@@ -49,6 +51,7 @@ into an empty repository; Volcano pushes that first commit itself.
 | Choose whether functions deploy | `volcano git functions on\|off` |
 | Choose whether a push applies database migrations | `volcano git migrations on\|off [--yes]` |
 | Choose the frontend a push deploys | `volcano git frontend <name> [--root <path>]` |
+| Deploy the production branch's latest commit now | `volcano git deploy [--force] [--no-wait] [--json]` |
 | Export the project's source to an empty repository | `volcano git export [--branch <branch>]` |
 | Cancel an incomplete export | `volcano git export cancel` |
 | Disconnect | `volcano git disconnect` |
@@ -339,6 +342,50 @@ independent: remove their mappings to stop deploying them.
 The project needs a connected repository first, so on a project with nothing
 connected the command says so and exits non-zero. The same goes for
 `production-branch`, `auto-deploy` and `functions`.
+
+## Deploying without a push
+
+```bash
+volcano git deploy              # deploy the production branch's latest commit
+volcano git deploy --force      # redeploy every function and frontend, changed or not
+volcano git deploy --no-wait --json
+```
+
+`deploy` starts a deployment run of the latest commit on the production branch,
+as a push to it would, under the same deploy settings. Use it after connecting
+a repository that already has commits, or to deploy again what is already
+there. A function or frontend whose content has not changed since its current
+deployment stays on it, unless the project turned that off; `--force` deploys
+every configured function and frontend anyway.
+
+The command waits for the run to end and prints each status it reaches:
+
+```text
+Started deployment run 3c9e7b1a-4f2d-4e8a-9b6c-1d0e2f3a4b5c of main at 4f2a9c1
+Note: Functions and frontends that have not changed stay on their current deployment. Pass --force to deploy them all.
+  running
+  succeeded
+✓ Deployment run 3c9e7b1a-4f2d-4e8a-9b6c-1d0e2f3a4b5c succeeded
+```
+
+It exits `0` only when the run succeeded. A run that failed, deployed nothing,
+or was replaced by a newer push exits non-zero with the run's error code and
+message; when auto-deploy is off or nothing is selected to deploy, the message
+names the command that changes that. It stops waiting after 30 minutes, and the
+run carries on.
+
+| Flag | Effect |
+|---|---|
+| `--force` | Deploy every configured function and frontend, even if unchanged |
+| `--no-wait` | Return once the run is recorded |
+| `--json` | Print only the run, as JSON: as it ended, or as recorded with `--no-wait` |
+
+The project needs a connected repository first. The command also says so when
+Volcano cannot find the production branch or its latest commit, and when the
+Volcano GitHub App can no longer read the repository. It works with a project
+access token, so a CI job or an agent can run it. See
+[Deploy without pushing](/platform/projects/git-deploy#deploy-without-pushing)
+for the API.
 
 ## Exporting the project's source
 

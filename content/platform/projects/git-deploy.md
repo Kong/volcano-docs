@@ -638,6 +638,31 @@ following. The four migration codes stop the push before anything deploys.
 
 A Vercel project import that fails reports its deployment run's code as its own `error_code`.
 
+### Deploy without pushing
+
+Start a run of the production branch's latest commit without pushing, such as
+right after connecting a repository that already has commits, or to deploy
+again what is already there:
+
+```bash
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/git-deployment-runs" \
+  -H "Authorization: Bearer $VOLCANO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"force": true}'
+```
+
+The response is `202` with the run, in the same shape the list above returns.
+The run deploys that commit as a push to it would, under the same deploy
+settings, and you follow it the same way. The body is optional. `force`
+defaults to `false`; `true` deploys every configured function and frontend,
+even those a push would leave on their current deployment because they are
+unchanged.
+
+The request is refused when the project has no repository connected, when
+Volcano cannot find the production branch or its latest commit, or when the
+Volcano GitHub App can no longer read the repository. From the CLI, run
+[`volcano git deploy`](/cli/git#deploying-without-a-push).
+
 ## What a push deploys
 
 A push deploys **code**: the functions under `volcano/functions/` and the
