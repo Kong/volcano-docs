@@ -1335,16 +1335,16 @@ hours. A start that doesn't run answers a code:
 ## Track issues on the board
 
 Open **LavaFlow → Board** in your project's dashboard.
-**Inbox** holds issues waiting for a run. Cards move to **Investigating** as LavaFlow looks for the cause, **Fixing** as it writes a fix, and **In review** while the fix is reviewed or waiting to merge.
-Check **Needs attention** for issues that need a decision or whose run did not finish successfully.
-**Finished** holds completed diagnoses, merged fixes, resolved issues, and ignored issues.
+**Ready** holds issues waiting for a run. Cards move to **In Progress** as LavaFlow looks for the cause or writes a fix, and **In review** while the fix is reviewed or waiting to merge.
+Check **Blocked** for issues that need a decision or whose run did not finish successfully.
+**Done** holds completed diagnoses, merged fixes, resolved issues, and ignored issues.
 
-With LavaFlow on, the project owner can choose the **New issue** card at the top of **Inbox**, describe what to fix, and select **Send to LavaFlow**.
-The issue appears in **Inbox** as soon as it's saved, and LavaFlow starts a run for it.
+With LavaFlow on, the project owner can choose the **New issue** card at the top of **Ready**, describe what to fix, and select **Send to LavaFlow**.
+The issue appears in **Ready** as soon as it's saved, and LavaFlow starts a run for it.
 Open the issue card to read the request or see the latest run's details.
 If LavaFlow could not start a run, the project owner can open the card and select **Start run** when that action is available.
 
-Choose **Load older issues** in **Finished** to see earlier outcomes.
+Choose **Load older issues** in **Done** to see earlier outcomes.
 Use the **Runs** tab to see individual runs.
 
 ## Follow runs
