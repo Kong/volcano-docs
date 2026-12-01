@@ -651,17 +651,39 @@ curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/git-deployment-runs" 
   -d '{"force": true}'
 ```
 
-The response is `202` with the run, in the same shape the list above returns.
-The run deploys that commit as a push to it would, under the same deploy
-settings, and you follow it the same way. The body is optional. `force`
-defaults to `false`; `true` deploys every configured function and frontend,
-even those a push would leave on their current deployment because they are
-unchanged.
+The response is `202` with the run, in the same shape the list above returns,
+and you follow it the same way. Volcano reads the branch's latest commit
+through the project owner's GitHub connection and queues it exactly as a push
+of that commit would: under the same deploy settings, superseding a queued
+older run. Unlike a push, it deploys even while `auto_deploy_enabled` is off.
 
-The request is refused when the project has no repository connected, when
-Volcano cannot find the production branch or its latest commit, or when the
-Volcano GitHub App can no longer read the repository. From the CLI, run
-[`volcano git deploy`](/cli/git#deploying-without-a-push).
+The body is optional. `force` defaults to `false`; `true` deploys every
+configured function and frontend, even those a push would leave on their
+current deployment because they are unchanged, and the run reports
+`skip_unchanged: false`.
+
+The request is safe to retry. While a run for the same commit is queued or
+running, it queues nothing and returns that run. A run of the same commit
+that already ended does not block a new one, which is how you deploy a
+commit again. A request with `force: true` is refused with
+`git_deployment_run_in_progress` instead when the queued or running run leaves
+unchanged resources alone; retry once that run ends.
+
+Use your account token or a project access token that is not read-only; a
+read-only token gets `403`. Refusals carry a `code`:
+
+| Status | `code`                           | Cause                                                                                                                            |
+| ------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | `feature_unavailable`            | This Volcano environment does not deploy from Git                                                                                |
+| `403`  | `git_repository_access_lost`     | The project owner's GitHub connection or the Volcano GitHub App no longer reaches the repository. Grant access again, then retry |
+| `404`  | `git_connection_not_found`       | The project has no repository connected. A `404` without a `code` means the project was not found                                |
+| `409`  | `git_reconnect_required`         | The project owner's GitHub connection is missing or expired. The owner reconnects GitHub, then retries                           |
+| `409`  | `git_deployment_run_in_progress` | A forced request met a queued or running run of the same commit that leaves unchanged resources alone. Retry once it ends        |
+| `409`  | `git_connection_changed`         | The repository connection changed while the run was being queued. Retry                                                          |
+| `422`  | `git_branch_not_found`           | The production branch does not exist in the repository, or the repository has no commits                                         |
+| `429`  | `git_rate_limited`               | GitHub rate limited reading the branch. Retry shortly                                                                            |
+
+From the CLI, run [`volcano git deploy`](/cli/git#deploying-without-a-push).
 
 ## What a push deploys
 
