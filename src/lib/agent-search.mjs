@@ -11,9 +11,14 @@
 // tables and code, where limits, error codes, and flags live, and ranking its
 // per-paragraph entries by page put unrelated pages first.
 
-import { components, create, insertMultiple, search } from "@orama/orama";
+import { components, create, insertMultiple, load, save, search } from "@orama/orama";
 
 export const SEARCH_PATH = "/.well-known/search";
+
+// Where the build publishes the index (scripts/emit-agent-search-index.mjs),
+// gzip-compressed, for the search route to load on a cold start.
+export const AGENT_SEARCH_INDEX_PATH = "/docs/agent-search-index.json.gz";
+const SAVED_INDEX_VERSION = 1;
 
 export const MAX_QUERY_LENGTH = 256;
 export const MAX_PAGES = 8;
@@ -271,11 +276,8 @@ function stems(text) {
   return excerptTokenizer.tokenize(text, undefined, "excerpt", false);
 }
 
-/**
- * @param {SearchSource[]} sources
- */
-export async function createSearchIndex(sources) {
-  const db = create({
+function emptyIndex() {
+  return create({
     // `page`, `url`, and `markdown` are stored with each document but not
     // indexed: nothing searches them.
     schema: {
@@ -287,10 +289,68 @@ export async function createSearchIndex(sources) {
     },
     components: { tokenizer: wholeWordTokenizer() },
   });
+}
+
+/**
+ * @param {import("@orama/orama").AnyOrama} db
+ * @param {Map<string, string>} openings
+ * @param {SearchPage[]} pages
+ */
+function searchIndex(db, openings, pages) {
+  return {
+    db,
+    openings,
+    pages: new Map(pages.map((page) => [page.url, page])),
+    cacheLimit: db.tokenizer.normalizationCache.size + MAX_CACHED_QUERY_TOKENS,
+  };
+}
+
+/**
+ * @param {SearchSource[]} sources
+ */
+export async function createSearchIndex(sources) {
+  const db = emptyIndex();
   const sections = sources.flatMap(pageSections);
   await insertMultiple(db, sections);
   const openings = new Map(sections.filter((section) => section.url === section.page).map((section) => [section.page, section.markdown]));
-  return { db, openings, cacheLimit: db.tokenizer.normalizationCache.size + MAX_CACHED_QUERY_TOKENS };
+  return searchIndex(db, openings, sources.map((source) => source.page));
+}
+
+// A section's fields that only indexing reads. The search reads a hit's page,
+// url, heading, and markdown, so the saved index leaves the rest out.
+const STORED_FIELDS = ["page", "url", "heading", "markdown"];
+
+/**
+ * The index as JSON, for the build to publish and a cold start to load
+ * instead of indexing every page again.
+ *
+ * @param {Awaited<ReturnType<typeof createSearchIndex>>} index
+ */
+export function saveSearchIndex({ db, openings, pages }) {
+  const orama = save(db);
+  // save() hands back the live documents, so copy the fields kept rather
+  // than delete the others.
+  const docs = Object.fromEntries(
+    Object.entries(orama.docs.docs).map(([id, doc]) => [id, Object.fromEntries(STORED_FIELDS.map((field) => [field, doc[field]]))]),
+  );
+  return {
+    version: SAVED_INDEX_VERSION,
+    orama: { ...orama, docs: { ...orama.docs, docs } },
+    openings: [...openings],
+    pages: [...pages.values()],
+  };
+}
+
+/**
+ * @param {ReturnType<typeof saveSearchIndex>} saved
+ */
+export function loadSearchIndex(saved) {
+  if (saved?.version !== SAVED_INDEX_VERSION) {
+    throw new Error(`agent search: saved index version ${saved?.version} is not ${SAVED_INDEX_VERSION}`);
+  }
+  const db = emptyIndex();
+  load(db, saved.orama);
+  return searchIndex(db, new Map(saved.openings), saved.pages);
 }
 
 // A page's score is its best section plus a little for the next few, so a
