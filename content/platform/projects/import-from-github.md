@@ -152,21 +152,29 @@ repository:
 - **Migrations** under `volcano/migrations` are listed per database. The import
   never applies them; see [Migrations](#migrations).
 - **Unsupported items** are listed in `unsupported`, each with its path and
-  reason, and as warning findings. The import deploys everything else.
+  reason, and as findings. The import leaves them out and deploys everything
+  else, except a function holding TypeScript with no entry the build
+  compiles, which blocks the import.
 
 `deployable` is `true` when the commit holds at least one function or one
 supported frontend. When it is `false`, `readiness` is `blocked` by the finding
 `import.nothing_deployable`, whose message names what was found.
 
-A frontend that `.volcano/source-layout.json` names is still built by the first
-deployment even when preflight reports it unsupported, and its build fails the
-deployment. Its `github.unsupported_frontend` finding says so; remove it from
-the layout before you import.
+An unsupported frontend, including one that `.volcano/source-layout.json`
+names, is left out of the import's first deployment, and later pushes leave it
+out too until it is an app Volcano can build. Its `github.unsupported_frontend`
+finding is a warning; everything else deploys.
+
+Two findings block the import, so `readiness` is `blocked` and the import
+can't start: `github.unsupported_function` for a function holding TypeScript
+with no entry the build compiles, since that would fail the first deployment,
+and `import.nothing_deployable`. Add an entry such as `index.ts` or remove the
+function, then run preflight again.
 
 | Finding | Impact | Meaning |
 | --- | --- | --- |
 | `github.unsupported_frontend` | `warning` | A frontend that isn't deployed. |
-| `github.unsupported_function` | `warning` | A function that isn't deployed. |
+| `github.unsupported_function` | `warning`, or `blocking` for TypeScript with no entry the build compiles | A function that isn't deployed. |
 | `github.migrations_after_first_deploy` | `warning` | Migration files the first deployment doesn't apply. |
 | `import.nothing_deployable` | `blocking` | No function and no supported frontend. |
 
