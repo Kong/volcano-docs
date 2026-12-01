@@ -28,11 +28,13 @@ Upload a function as a ZIP or `tar.gz` source archive. The API accepts either fo
 
 - `nodejs22.x`
 - `nodejs24.x`
+- `nodejs26.x`
 - `python3.10`
 - `python3.11`
 - `python3.12`
 - `python3.13`
 - `python3.14`
+- `python3.15`
 - `ruby3.3`
 - `ruby3.4`
 - `ruby4.0`

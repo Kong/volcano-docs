@@ -68,7 +68,7 @@ Build environment:
 Supported frontend environments:
 
 - Next.js `15.x` and `16.x`.
-- Node.js `22.x` and `24.x`, inferred from `package.json` `engines.node`.
+- Node.js `22.x`, `24.x` and `26.x`, inferred from `package.json` `engines.node`.
 
 If `engines.node` is omitted, Volcano builds with Node.js `22.x`.
 Volcano runs the `build` script from `package.json`, or `next build` when it is missing. For Next.js `16.x` it adds `--webpack` to `next build`.
