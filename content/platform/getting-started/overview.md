@@ -48,8 +48,8 @@ Functions are code that runs on demand. You write the code, upload it to Volcano
 
 Supported runtimes:
 
-- Node.js (22.x, 24.x)
-- Python (3.10, 3.11, 3.12, 3.13, 3.14)
+- Node.js (22.x, 24.x, 26.x)
+- Python (3.10, 3.11, 3.12, 3.13, 3.14, 3.15)
 - Ruby (3.3, 3.4, 4.0)
 
 Functions can access databases, user context, and environment variables. They're useful for:

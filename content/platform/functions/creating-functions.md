@@ -7,11 +7,11 @@ Deploy functions to Volcano. Volcano supports Node.js, Python, and Ruby runtimes
 
 ## Supported runtimes
 
-| Language | Runtimes                                                   | Default handler |
-| -------- | ---------------------------------------------------------- | --------------- |
-| Node.js  | nodejs24.x, nodejs22.x                                     | `handler`       |
-| Python   | python3.14, python3.13, python3.12, python3.11, python3.10 | `handler`       |
-| Ruby     | ruby4.0, ruby3.4, ruby3.3                                  | `handler`       |
+| Language | Runtimes                                                               | Default handler |
+| -------- | ---------------------------------------------------------------------- | --------------- |
+| Node.js  | nodejs26.x, nodejs24.x, nodejs22.x                                     | `handler`       |
+| Python   | python3.15, python3.14, python3.13, python3.12, python3.11, python3.10 | `handler`       |
+| Ruby     | ruby4.0, ruby3.4, ruby3.3                                              | `handler`       |
 
 `python3.10` is deprecated: Python 3.10 reached end of life in October 2026. It still deploys, and Volcano will remove it before 2027-08-31. Move functions to a newer Python runtime.
 
