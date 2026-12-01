@@ -1,5 +1,7 @@
 // The markdown an agent reads in place of a page's HTML. One renderer feeds
 // /api/llm/<slug>, /<slug>.md, and /docs/llms-full.txt so the three never drift.
+// The single-page routes also open with the `agent:` front matter, which
+// llms-full.txt leaves out and the copy button strips.
 
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { markdownPath, routeSlugs } from "./site-routes.mjs";

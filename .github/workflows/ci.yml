@@ -46,3 +46,14 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # Scores /.well-known/search against queries with known answers and fails
+      # when ranking falls under the floors in scripts/eval-agent-search.mjs.
+      - name: Evaluate agent search
+        run: |
+          pnpm start --port 3000 > next-start.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl --silent --fail --output /dev/null http://localhost:3000/docs && break
+            sleep 1
+          done
+          pnpm eval:agent-search --url http://localhost:3000 --check --verbose || { cat next-start.log; exit 1; }
