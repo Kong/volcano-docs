@@ -48,14 +48,13 @@ jobs:
         run: pnpm build
 
       # Scores /.well-known/search against queries with known answers and fails
-      # when ranking falls under the floors in scripts/eval-agent-search.mjs.
-      # DOCS_SITE_URL makes the search load this build's published index, not
-      # production's.
+      # when ranking falls under the floors in scripts/eval-agent-search.mjs,
+      # or when the search did not load the index this build published.
       - name: Evaluate agent search
         run: |
-          DOCS_SITE_URL=http://localhost:3000 pnpm start --port 3000 > next-start.log 2>&1 &
+          pnpm start --port 3000 > next-start.log 2>&1 &
           for attempt in $(seq 1 60); do
             curl --silent --fail --output /dev/null http://localhost:3000/docs && break
             sleep 1
           done
-          pnpm eval:agent-search --url http://localhost:3000 --check --verbose || { cat next-start.log; exit 1; }
+          pnpm eval:agent-search --url http://localhost:3000 --check --verbose --expect-index published || { cat next-start.log; exit 1; }

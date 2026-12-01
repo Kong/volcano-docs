@@ -5,7 +5,6 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { PostHogProvider } from "@/components/posthog-provider";
 import { SearchDialog } from "@/components/search-dialog";
-
 import { agentMetaTags, agentSearchFields } from "@/lib/agent-search.mjs";
 import { absoluteUrl, siteUrl } from "@/lib/site-url";
 

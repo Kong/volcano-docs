@@ -5,10 +5,13 @@
 // rank, whether the response already holds the answer so the agent needs no
 // second fetch, and how many tokens the response costs.
 //
-//   node scripts/eval-agent-search.mjs [--url http://localhost:3000] [--queries file.json] [--check] [--verbose]
+//   node scripts/eval-agent-search.mjs [--url http://localhost:3000] [--queries file.json] [--check] [--verbose] [--expect-index published]
 //
 // --check exits non-zero when a score falls below its floor in THRESHOLDS, so
-// CI catches a ranking change that makes search worse.
+// CI catches a ranking change that makes search worse. --expect-index fails on
+// a response whose X-Agent-Search-Index header differs, so CI catches a build
+// whose published index does not load and the search falls back to indexing
+// the pages.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -107,6 +110,7 @@ async function main() {
       queries: { type: "string", default: QUERIES_PATH },
       check: { type: "boolean", default: false },
       verbose: { type: "boolean", default: false },
+      "expect-index": { type: "string" },
     },
   });
   const queries = JSON.parse(fs.readFileSync(values.queries, "utf8"));
@@ -119,6 +123,10 @@ async function main() {
     const markdown = await response.text();
     const milliseconds = performance.now() - started;
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}\n${markdown}`);
+    const indexSource = response.headers.get("x-agent-search-index");
+    if (values["expect-index"] && indexSource !== values["expect-index"]) {
+      throw new Error(`${url}: answered from the ${indexSource} index, not the ${values["expect-index"]} one`);
+    }
     const result = parseResults(markdown);
     rows.push({ query, score: scoreQuery(query, result), result, tokens: Math.round(markdown.length / 4), milliseconds });
   }
