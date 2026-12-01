@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { readContentFile } from "@/lib/content-file.mjs";
 import { resolveRelativeMdHref } from "@/lib/relative-md-href.mjs";
 import {
-  markdownPath,
   mapTreeUrls,
   pageSlugs,
   renderPageMarkdown,
@@ -10,21 +9,16 @@ import {
   treePages,
 } from "@/lib/page-markdown.mjs";
 import { routeSlugs, siteHref } from "@/lib/site-routes.mjs";
-import { siteUrl } from "@/lib/site-url";
+import { absoluteUrl, markdownUrl } from "@/lib/site-url";
 import { source } from "@/lib/source";
 
 type DocsPage = NonNullable<ReturnType<typeof source.getPage>>;
 
 type PageTreeNode = Parameters<typeof source.getNodePage>[0];
 
-// Absolute so the links still work once an agent has the text out of context.
-export function absoluteUrl(path: string): string {
-  return new URL(path, siteUrl).toString();
-}
-
-export function markdownUrl(pageUrl: string): string {
-  return absoluteUrl(markdownPath(pageUrl));
-}
+// Defined beside siteUrl so routes can build links without loading the
+// docs source.
+export { absoluteUrl, markdownUrl };
 
 // The page a /<slug>.md or /api/llm/<slug> request names.
 export function getMarkdownPage(slug: string[]): DocsPage | undefined {
