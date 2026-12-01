@@ -419,15 +419,18 @@ When the checks didn't run on a fix whose pull request opened, `message` then
 says what became of your CI on that pull request, as the run stands when you
 read it:
 
-| Second sentence                                                                                                                                   | When                                                                                                                                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LavaFlow then started the repository's CI on the pull request.`                                                                                  | LavaFlow started your CI on the fix                                                                                                                                                                                                 |
-| `LavaFlow then tried to start the repository's CI on the pull request; the pull request's checks show whether it did.`                            | LavaFlow tried, and the run doesn't record how that went, as for a held fix's one CI start                                                                                                                                          |
-| `Its commit skips CI, and LavaFlow starts the repository's CI once it finds nothing that needs a person.`                                         | LavaFlow may still merge the fix, and nothing holds it yet                                                                                                                                                                          |
+| Second sentence                                                                                                                                   | When |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `The commit allows repository CI on the pull request; check the pull request for its results.`                                                    | The repository can run its CI on the published commit. |
+| `The commit allows repository CI on the pull request; check its results, review it and merge it yourself.`                                        | The repository can run CI, and you review and merge the fix. |
+| `LavaFlow then started the repository's CI on the pull request.`                                                                                  | LavaFlow pushed a separate commit that allows CI. |
+| `LavaFlow then tried to start the repository's CI on the pull request; the pull request's checks show whether it did.`                            | LavaFlow recorded the attempt. Check the pull request for the result. |
+| `Its commit skips CI, and LavaFlow starts the repository's CI once it finds nothing that needs a person.`                                         | LavaFlow may merge the fix once its review and policy checks pass. |
+| `Its commit skips CI. LavaFlow may start the repository's CI on it once merging resumes; if it doesn't, push a commit to the branch to run them.` | The automatic merge is paused. LavaFlow rechecks the fix on resume or stops with `paused_too_long` after 7 days. |
+| `Its commit skips CI; push a commit to the branch to run them.`                                                                                   | You merge the fix yourself, a hold needs a person, or automatic merging stopped. |
+| `LavaFlow didn't start the repository's CI on it.`                                                                                                | The pull request merged or closed before LavaFlow started CI. |
 
-| `Its commit skips CI. LavaFlow may start the repository's CI once merging resumes.` | The automatic merge is paused. LavaFlow rechecks the fix on resume, or stops with `paused_too_long` after 7 days. |
-| `Its commit skips CI; push a commit to the branch to run them.`                                                                                   | LavaFlow won't start your CI: it doesn't merge this fix, the fix is held for a person or its merge stopped                                                                                                                          |
-| `LavaFlow didn't start the repository's CI on it.`                                                                                                | The pull request merged or closed before LavaFlow started your CI                                                                                                                                                                   |
+Older runs can also report the outcome of a one-time CI start that LavaFlow recorded before this behavior changed.
 
 `reason` appears only with `not_run`, and says why:
 
@@ -880,28 +883,11 @@ workflows like any other label; see
 
 ## Review and merge fixes yourself
 
-With `autonomy: open_pr`, LavaFlow never merges a fix: you review and merge
-each one, like any other pull request. So do fixes LavaFlow may not merge in a
-project whose autonomy is `merge`: those that open while merging is
-unavailable (see [Merge fixes](#merge-fixes)), and those from runs that may
-only open a pull request, such as the runs LavaFlow starts on its own for
-logged errors. LavaFlow never adds a fix you merge to a merge queue, or takes
-it out of one you added it to, and the fix stays yours if merging becomes
-available later.
+With `autonomy: open_pr`, you review and merge each fix. This also applies to runs that can only open pull requests in a project set to `merge`, such as runs LavaFlow starts automatically for logged errors. You manage any merge queue entry for these fixes.
 
-With the current repository's [ungated workflow permission](#allow-ungated-workflows),
-a cleanly reviewed fix opens ready for review and runs the repository's normal
-CI. An unresolved review opens a draft. The project's
-`lavaflow.repository_ci` capability shows whether this option is available.
-`lavaflow.open_pr_ci_start` reports the same availability for older clients.
-The repository owner grants permission separately for the current repository and
-installation.
+When the project owner [grants repository CI permission](#allow-ungated-workflows), a fix that passes review opens ready for review without a CI-skip marker. A fix with an unresolved review opens as a draft. The repository controls which jobs run on either pull request and which credentials they use.
 
-Without that permission, a fix you merge opens as a draft whose commit skips
-CI. Push a commit to the branch to run CI, then mark the pull request ready for
-review. On repositories that do not support drafts, the pull request opens as a
-regular pull request with the same CI skip. When you merge,
-[keep the CI skip out of your base branch](#keep-the-ci-skip-out-of-your-base-branch).
+Without the grant, LavaFlow checks workflows before opening a pull request. If those checks pass, the fix opens as a draft with a CI-skip marker. Review the fix before pushing a commit to run CI and marking the pull request ready. On repositories without draft support, the fix opens as a regular pull request with the same marker. When you merge, [keep the CI skip out of your base branch](#keep-the-ci-skip-out-of-your-base-branch).
 
 A fix you merge doesn't hold its [lineage](#fix-lineage) when LavaFlow hands
 it to you, so a later fix of the same issue still opens. Closing it without
@@ -2043,8 +2029,7 @@ Each run in `GET /lavaflow/runs` and `GET /lavaflow/runs/{run_id}` carries
 
 ## Gate workflows that run a fix
 
-Until you gate every job that could run a fix with your repository's secrets
-before a person approves it, LavaFlow holds every fix in the repository: the
+On the guarded publication path, LavaFlow holds a fix if a job could run it with your repository's secrets before a person approves it. The
 run finishes as `completed` with `pull_request_skipped` set to
 `ungated_workflows`, no pull request opens, and the fix stays on the run. The
 run's `held_workflows` lists each such job. Gate each one on a label a person
@@ -2251,11 +2236,8 @@ that job on the same label alone under `pull_request` or
 
 ### Check before CI starts
 
-A fix opens with a commit that skips CI. Under `autonomy: merge`, once its
-review passes and nothing holds it, LavaFlow starts its CI with a commit that
-runs it. For a fix you merge, repository CI depends on the owner's permission.
-See [Review and merge fixes yourself](#review-and-merge-fixes-yourself).
-Where it can, that commit is a clean copy of the fix: the fix's tree, on the
+These checks apply when LavaFlow starts CI on a fix whose first commit skips CI. In `merge` mode, LavaFlow pushes a commit that allows CI once the review passes and nothing holds the fix. For fixes you merge, see [Review and merge fixes yourself](#review-and-merge-fixes-yourself).
+Where it can, LavaFlow makes that commit a clean copy of the fix: the fix's tree, on the
 merge base of the fix and the base commit its pull request names, with
 LavaFlow's message less the directive. It replaces every commit LavaFlow put
 on the branch, so the pull request holds one commit and no directive, and
@@ -2306,11 +2288,6 @@ the fix with `ci_outside_actions` when either of these is true:
   commit status on the base branch's head, or LavaFlow couldn't read them
   all. This catches a service you configured outside the repository.
 
-The same check runs right before a fix you merge opens, on the fix's base
-commit, the files it adds and the base branch; a fix it finds anything for
-opens as a draft. See
-[Review and merge fixes yourself](#review-and-merge-fixes-yourself).
-
 | Service                      | Files at the repository's root                               |
 | ---------------------------- | ------------------------------------------------------------ |
 | Travis CI                    | `.travis.yml`                                                |
@@ -2344,53 +2321,24 @@ that runs CI, or merge it with a message that does.
 
 ### Allow ungated workflows
 
-Gating the job is the safer fix. If you can't, the project's owner can let
-LavaFlow open its pull requests anyway, signed in as a person: with the
-platform token `volcano login` stores, a live Volcano dashboard sign-in, or
-another platform token that expires. The owner's GitHub account must be able to push to the
-project's repository:
+Allow normal repository CI for eligible LavaFlow fixes by setting `allow_ungated_workflows` to `true`. The project's `lavaflow.repository_ci` capability reports availability. The project owner grants permission for the connected repository and GitHub App installation.
+
+The owner must use a live `volcano login` or dashboard session, or a platform token with an expiry. Their GitHub account must have push access to the repository. To grant permission for the repository and installation the owner reviewed, use their numeric IDs:
 
 ```bash
 curl -X PATCH "https://api.volcano.dev/lavaflow/settings" \
   -H "Authorization: Bearer $VOLCANO_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"project_id": "'"$PROJECT_ID"'", "allow_ungated_workflows": true}'
+  -d '{"project_id":"'"$PROJECT_ID"'","allow_ungated_workflows":true,"expected_repository":{"repo_id":'"$REPO_ID"',"repo_installation_id":'"$REPO_INSTALLATION_ID"'}}'
 ```
 
-A project access token, a platform token that never expires, or anyone but the
-owner gets `403` with `person_required`. Turning it off works with any of the
-owner's credentials.
+If the connection changed, the API returns `409 repository_changed`. Check the current connection and obtain the owner's approval for it before sending a new grant. A project access token, a platform token without an expiry, or anyone other than the project owner gets `403 person_required`. The owner can revoke the grant with `allow_ungated_workflows: false`.
 
-Those workflows may then run LavaFlow's pull requests, or put their text into
-commands, with your repository's secrets before a person reviews them.
-LavaFlow writes those changes from your error logs, which your users can
-influence. Turn it on only if the workflows keep secrets away from untrusted
-code; gating them on a label a person adds is safer.
+For eligible fixes, the grant lets LavaFlow open pull requests without scanning workflows for approval gates or adding a CI-skip marker. Your repository decides which jobs can run, including jobs outside GitHub Actions, and which credentials those jobs can use. Review those settings before granting permission. A job that runs unreviewed changes can expose secrets if it gives that code access to them. Retain [person-controlled workflow gates](#gate-workflows-that-run-a-fix) for jobs that need them.
 
-LavaFlow still checks the workflows. A pull request it opens past them says so
-in its description and links to [Gate workflows that run a fix](#gate-workflows-that-run-a-fix).
-The description lists every job a complete scan finds. If that scan can't
-finish, it keeps the first job found on each branch or commit and says there
-may be more. A long workflow list leaves room for the review and run details:
-LavaFlow keeps whole job entries and says how many were omitted. The run lists
-those first jobs in `ungated_workflows`, which is null for a
-pull request LavaFlow has no record of checking. A workflow LavaFlow
-can't parse, or too complex to finish checking, is listed as one it couldn't
-read, and the setting opens past it too. So is a job gated by a label that a
-collaborator without write access may add. Workflows LavaFlow can't fetch, or
-too many or too large to check, and collaborators it can't read in full still
-hold the fix, and every other check still applies.
+In `merge` mode, eligible fixes from connected issue sources can use this grant for repository CI. LavaFlow checks the source authorization and repository revision, and the project's merge policy and repository requirements still apply.
 
-The setting covers opening a fix's pull request. LavaFlow never starts CI on a
-fix it opened past ungated workflows, or merges it: where LavaFlow may merge,
-it holds the fix with `ungated_workflows`, and the fix's commit keeps skipping
-CI. While an ungated workflow is there, LavaFlow doesn't push revisions to that
-pull request either.
-
-The setting applies only to the repository the owner turned it on for. Pointing
-the project at another repository, or at none, turns it off, and pointing back
-doesn't turn it on again. Project access tokens and `volcano-config.yaml` can't
-change it.
+Changing the repository or GitHub App installation clears the grant. Revoking it affects future writes. Existing pull requests and CI runs continue under the repository's controls. Project access tokens and `volcano-config.yaml` cannot grant this permission.
 
 ### Open a held fix yourself
 

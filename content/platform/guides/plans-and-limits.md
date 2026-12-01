@@ -209,12 +209,7 @@ Revoked and expired tokens do not count against it, so cycling short-lived token
 
 ## LavaFlow
 
-LavaFlow is available on eligible cloud subscriptions. The project capability
-reports whether the owner's subscription revision includes it.
-
-| Limit                   | HOBBY       | SUPERAGENT | Scope       |
-| ----------------------- | ----------- | ---------- | ----------- |
-| [LavaFlow](lavaflow.md) | Included on eligible revisions | Included on eligible revisions | Per project |
+[LavaFlow](lavaflow.md) is included on both HOBBY and SUPERAGENT for eligible cloud projects. It starts off for each project. Check the project's [`lavaflow` capability](lavaflow.md#check-availability) before turning it on.
 
 No plan includes [Code Quality](lavaflow.md#code-quality) yet. Where it is
 offered, the project's `lavaflow.code_quality` capability reads `unavailable`
