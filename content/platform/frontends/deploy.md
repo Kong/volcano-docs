@@ -242,7 +242,7 @@ Next.js reads them during the build; keep secrets in project variables instead.
 
 | Tool    | Version                                                                                                                               |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js | 22, or 24 when `package.json` `engines.node` asks for it                                                                              |
+| Node.js | 22 by default; 24 or 26 when `package.json` `engines.node` asks for it                                                                |
 | npm     | The version bundled with that Node.js (npm 10 on Node.js 22), unless `packageManager` pins another; see [Dependencies](#dependencies) |
 | Next.js | 15 or 16                                                                                                                              |
 
