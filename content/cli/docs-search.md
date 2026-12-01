@@ -59,6 +59,24 @@ Register it with an MCP client, e.g. Claude Code:
 The index is rebuilt automatically if an external `volcano docs sync` publishes
 a new snapshot while the server is running.
 
+## Search from an agent over HTTP
+
+An agent without the CLI can search the docs, blog, and cookbook over HTTP:
+
+```bash
+curl --get "https://docs.volcano.dev/.well-known/search" --data-urlencode "q=How do I wait for an approval in a durable function?"
+```
+
+Pass keywords or a question in `q`, up to 256 characters. The response is
+markdown: up to eight pages, best first, each with its URL, the URL of its
+markdown version, its description, and up to three sections that matched.
+Read a page's markdown version for the rest of it.
+
+Every page names the endpoint for agents that find the site first: HTML pages
+carry `agent:instructions`, `agent:endpoint`, `agent:method`, and
+`agent:documentation` meta tags, and markdown pages carry the same fields under
+`agent` in their front matter.
+
 ## How search works
 
 The corpus is parsed into heading-delimited sections. Each search builds a small

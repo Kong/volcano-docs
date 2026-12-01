@@ -1,4 +1,5 @@
 import { absoluteUrl, getMarkdownPage, getPageMarkdown } from "@/lib/agent-docs";
+import { agentFrontMatter, agentSearchFields } from "@/lib/agent-search.mjs";
 import { canonicalLinkHeader } from "@/lib/page-markdown.mjs";
 import { notFound } from "next/navigation";
 
@@ -16,7 +17,8 @@ export async function GET(
     return new Response("Page content not found", { status: 404 });
   }
 
-  return new Response(markdown, {
+  // The front matter tells an agent it can search the site rather than crawl it.
+  return new Response(agentFrontMatter(agentSearchFields(absoluteUrl)) + markdown, {
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
       // Search engines index the HTML page, not this duplicate.
