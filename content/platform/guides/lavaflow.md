@@ -1342,7 +1342,7 @@ Check **Blocked** for issues that need a decision or whose run did not finish su
 With LavaFlow on, the project owner can choose the **New issue** card at the top of **Ready**, describe what to fix, and select **Send to LavaFlow**.
 The issue appears in **Ready** as soon as it's saved, and LavaFlow starts a run for it.
 Open the issue card to read the request or see the latest run's details.
-If LavaFlow could not start a run, the project owner can open the card and select **Start run** when that action is available.
+If LavaFlow could not start a run, the project owner can open the card and select **Start run** when that action is available. See [Start a run](#start-a-run) for the requirements and run limits.
 
 Choose **Load older issues** in **Done** to see earlier outcomes.
 Use the **Runs** tab to see individual runs.
