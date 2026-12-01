@@ -118,6 +118,14 @@ jobs:
           for path in /docs /docs/get-started/what-is-volcano /docs/index.md /blog /cookbook "$search_index_path"; do
             curl -fsS -o /dev/null "$FRONTEND_URL$path"
           done
+          # The agent search must load the index this deploy published; the
+          # fallback answers too, but takes most of a minute on a cold start.
+          agent_search_headers="$(curl -fsS -m 60 -o /dev/null -D - "$FRONTEND_URL/.well-known/search?q=durable+approvals")"
+          if ! grep -qi '^x-agent-search-index: published' <<<"$agent_search_headers"; then
+            echo "::error::/.well-known/search did not load the published index"
+            printf '%s\n' "$agent_search_headers"
+            exit 1
+          fi
           {
             echo "## Docs frontend ($ENVIRONMENT)"
             echo "- $FRONTEND_URL/docs"

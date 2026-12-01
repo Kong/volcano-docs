@@ -382,7 +382,7 @@ test("agentFrontMatter writes the fields as quoted YAML under agent", () => {
 
 test("a saved index, loaded again, answers as the one built from the pages", async () => {
   const built = await createSearchIndex(PAGES);
-  const loaded = loadSearchIndex(JSON.parse(JSON.stringify(saveSearchIndex(built))));
+  const loaded = loadSearchIndex(JSON.parse(JSON.stringify(saveSearchIndex(built, "build-1"))), "build-1");
   for (const query of ["lock", "exit code 3", "ownership_verification_required", "How do I wait for a human approval?"]) {
     assert.deepEqual(await searchPages(loaded, query), await searchPages(built, query), query);
   }
@@ -392,15 +392,18 @@ test("a saved index, loaded again, answers as the one built from the pages", asy
 
 test("saveSearchIndex keeps only the fields a search reads, without touching the live index", async () => {
   const built = await createSearchIndex(PAGES);
-  const saved = saveSearchIndex(built);
+  const before = await searchPages(built, "lock");
+  const saved = saveSearchIndex(built, "build-1");
   for (const doc of Object.values(saved.orama.docs.docs)) {
     assert.deepEqual(Object.keys(doc).sort(), ["heading", "markdown", "page", "url"]);
   }
-  assert.equal((await urls(PAGES, "lock"))[0], "/docs/locks");
+  assert.equal(saved.orama.sorting.enabled, false);
+  assert.deepEqual(await searchPages(built, "lock"), before);
   assert.ok(Object.values(built.db.data.docs.docs).every((doc) => "content" in doc));
 });
 
-test("loadSearchIndex refuses an index saved in another format", () => {
-  assert.throws(() => loadSearchIndex({ version: 0 }), /version 0/);
-  assert.throws(() => loadSearchIndex(undefined), /version undefined/);
+test("loadSearchIndex refuses an index another build published", async () => {
+  const saved = saveSearchIndex(await createSearchIndex(PAGES), "build-1");
+  assert.throws(() => loadSearchIndex(saved, "build-2"), /build-1, not this build's build-2/);
+  assert.throws(() => loadSearchIndex(undefined, "build-2"), /undefined, not this build's build-2/);
 });

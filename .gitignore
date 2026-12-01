@@ -12,7 +12,7 @@ next-env.d.ts
 /public/search-index.gz
 /public/docs/search-index.gz
 # Generated at build time by scripts/emit-agent-search-index.mjs.
-/public/docs/agent-search-index.json.gz
+/public/docs/agent-search-index/
 /public/search-index.json
 
 # Never ignore anything under content/: `volcano cloud frontends deploy`

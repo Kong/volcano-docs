@@ -15,10 +15,15 @@ import { components, create, insertMultiple, load, save, search } from "@orama/o
 
 export const SEARCH_PATH = "/.well-known/search";
 
-// Where the build publishes the index (scripts/emit-agent-search-index.mjs),
-// gzip-compressed, for the search route to load on a cold start.
-export const AGENT_SEARCH_INDEX_PATH = "/docs/agent-search-index.json.gz";
-const SAVED_INDEX_VERSION = 1;
+// Where the build publishes the index named `id`
+// (scripts/emit-agent-search-index.mjs), gzip-compressed, for the search route
+// to load on a cold start.
+export const AGENT_SEARCH_INDEX_DIR = "/docs/agent-search-index";
+
+/** @param {string} id */
+export function agentSearchIndexPath(id) {
+  return `${AGENT_SEARCH_INDEX_DIR}/${id}.json.gz`;
+}
 
 export const MAX_QUERY_LENGTH = 256;
 export const MAX_PAGES = 8;
@@ -288,6 +293,9 @@ function emptyIndex() {
       code: "string",
     },
     components: { tokenizer: wholeWordTokenizer() },
+    // Results are ranked by relevance, never sorted by a property, and the
+    // sort index was a quarter of the published file.
+    sort: { enabled: false },
   });
 }
 
@@ -321,12 +329,13 @@ export async function createSearchIndex(sources) {
 const STORED_FIELDS = ["page", "url", "heading", "markdown"];
 
 /**
- * The index as JSON, for the build to publish and a cold start to load
- * instead of indexing every page again.
+ * The index as JSON, named `id`, for the build to publish and a cold start to
+ * load instead of indexing every page again.
  *
  * @param {Awaited<ReturnType<typeof createSearchIndex>>} index
+ * @param {string} id
  */
-export function saveSearchIndex({ db, openings, pages }) {
+export function saveSearchIndex({ db, openings, pages }, id) {
   const orama = save(db);
   // save() hands back the live documents, so copy the fields kept rather
   // than delete the others.
@@ -334,7 +343,7 @@ export function saveSearchIndex({ db, openings, pages }) {
     Object.entries(orama.docs.docs).map(([id, doc]) => [id, Object.fromEntries(STORED_FIELDS.map((field) => [field, doc[field]]))]),
   );
   return {
-    version: SAVED_INDEX_VERSION,
+    id,
     orama: { ...orama, docs: { ...orama.docs, docs } },
     openings: [...openings],
     pages: [...pages.values()],
@@ -343,10 +352,11 @@ export function saveSearchIndex({ db, openings, pages }) {
 
 /**
  * @param {ReturnType<typeof saveSearchIndex>} saved
+ * @param {string} id the index this build expects
  */
-export function loadSearchIndex(saved) {
-  if (saved?.version !== SAVED_INDEX_VERSION) {
-    throw new Error(`agent search: saved index version ${saved?.version} is not ${SAVED_INDEX_VERSION}`);
+export function loadSearchIndex(saved, id) {
+  if (saved?.id !== id) {
+    throw new Error(`agent search: the index is ${saved?.id}, not this build's ${id}`);
   }
   const db = emptyIndex();
   load(db, saved.orama);
