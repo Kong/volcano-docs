@@ -1,0 +1,643 @@
+[
+  {
+    "q": "rls policies",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/databases/row-level-security",
+      "/docs/platform/databases/auth-helpers"
+    ],
+    "answer": null
+  },
+  {
+    "q": "cron schedule function",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/functions/scheduled-invocations",
+      "/docs/platform/api-reference/function-schedulers"
+    ],
+    "answer": "standard 5-field syntax and are evaluated in UTC"
+  },
+  {
+    "q": "realtime presence online users",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/realtime/presence",
+      "/docs/sdk/js/realtime"
+    ],
+    "answer": null
+  },
+  {
+    "q": "storage bucket policies",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/storage/policies",
+      "/docs/platform/storage/buckets"
+    ],
+    "answer": null
+  },
+  {
+    "q": "custom domain txt record verification",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/frontends/domain-verification",
+      "/docs/cli/domains"
+    ],
+    "answer": "Verify a domain once with a DNS TXT record"
+  },
+  {
+    "q": "database branch for testing",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/databases/branching"
+    ],
+    "answer": "A branch is a copy-on-write fork of one of your databases."
+  },
+  {
+    "q": "point in time restore postgres",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/databases/backups",
+      "/docs/platform/guides/plans-and-limits"
+    ],
+    "answer": "roll the database back to any point inside your plan's"
+  },
+  {
+    "q": "pg_dump import existing database",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/databases/importing-data"
+    ],
+    "answer": null
+  },
+  {
+    "q": "oauth google github sign in",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/authentication/oauth-providers",
+      "/docs/platform/authentication/oauth-integration-guide"
+    ],
+    "answer": "Google, GitHub, Microsoft, Apple"
+  },
+  {
+    "q": "durable function human approval",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/functions/durable-approvals",
+      "/docs/cli/durable-functions"
+    ],
+    "answer": null
+  },
+  {
+    "q": "function preview ttl",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/functions/previews"
+    ],
+    "answer": "up to 720 hours"
+  },
+  {
+    "q": "access token lifetime default",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/authentication/configuration/token-lifetimes",
+      "/docs/platform/authentication/session-management"
+    ],
+    "answer": "3600 (1 hour)"
+  },
+  {
+    "q": "git push auto deploy github",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/projects/git-deploy",
+      "/docs/cli/git"
+    ],
+    "answer": null
+  },
+  {
+    "q": "cli exit codes json output scripting",
+    "kind": "keyword",
+    "expected": [
+      "/docs/cli/scripting"
+    ],
+    "answer": null
+  },
+  {
+    "q": "lavaflow automatic bug fix pull request",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/guides/lavaflow",
+      "/docs/cli/lavaflow"
+    ],
+    "answer": "LavaFlow turns production errors into reviewed fixes."
+  },
+  {
+    "q": "How do I give a function access to the database?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/databases/connection-strings",
+      "/docs/platform/functions/creating-functions",
+      "/docs/platform/functions/environment-variables"
+    ],
+    "answer": "Set it yourself as a project variable"
+  },
+  {
+    "q": "What's the max request body size for a function?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/functions/invoking-functions"
+    ],
+    "answer": "larger than 6 MiB is refused with"
+  },
+  {
+    "q": "How often can a scheduled function run at most?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/functions/scheduled-invocations"
+    ],
+    "answer": "Schedules must run no more frequently than once per minute"
+  },
+  {
+    "q": "How do I get the signed-in user's ID inside my function handler?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/functions/user-context",
+      "/docs/platform/authentication/backend/function-integration"
+    ],
+    "answer": "Functions invoked with an auth user token receive a special"
+  },
+  {
+    "q": "Do my RLS policies apply when a function connects with DATABASE_URL?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/databases/row-level-security",
+      "/docs/platform/functions/creating-functions",
+      "/docs/platform/databases/direct-connection"
+    ],
+    "answer": "connect as the signed-in user by replacing"
+  },
+  {
+    "q": "Are realtime broadcast messages stored so clients that join later can read them?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/realtime/broadcast"
+    ],
+    "answer": "Messages are not persisted"
+  },
+  {
+    "q": "Does a Postgres changes realtime event include the old row values?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/realtime/postgres-changes"
+    ],
+    "answer": "It does not retain the row's columns or its previous values."
+  },
+  {
+    "q": "How are multiple storage policies for the same operation combined?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/storage/policies"
+    ],
+    "answer": "access is granted (OR semantics)"
+  },
+  {
+    "q": "What's the maximum input size when starting a durable function execution?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/functions/durable-functions"
+    ],
+    "answer": "must be valid JSON if present, up to 256 KiB"
+  },
+  {
+    "q": "Is it safe to put the anon key in browser code?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/authentication/security/anon-keys"
+    ],
+    "answer": "public API keys that are safe to use in frontend code"
+  },
+  {
+    "q": "Does resetting a password sign the user out of their other sessions?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/authentication/password-reset"
+    ],
+    "answer": "All existing sessions are revoked for security."
+  },
+  {
+    "q": "Do deployed functions need a redeploy after I change a project variable?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/api-reference/using-the-api",
+      "/docs/platform/functions/environment-variables"
+    ],
+    "answer": "they do not need a redeploy"
+  },
+  {
+    "q": "Can a read-only project access token fetch database connection strings?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/api-reference/using-the-api",
+      "/docs/platform/authentication/security/project-access-tokens"
+    ],
+    "answer": "variable values, and database connection strings"
+  },
+  {
+    "q": "Which credentials are allowed to call the project locks API?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/api-reference/locks",
+      "/docs/platform/locks/javascript-sdk"
+    ],
+    "answer": "Only service-role keys may call these endpoints."
+  },
+  {
+    "q": "Where do I put SQL migration files in my project?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/guides/migrations",
+      "/docs/cli/deploy"
+    ],
+    "answer": "volcano/migrations/"
+  },
+  {
+    "q": "Are database backups available on the HOBBY plan?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/databases/backups",
+      "/docs/platform/guides/plans-and-limits"
+    ],
+    "answer": "Backups are a SUPERAGENT capability."
+  },
+  {
+    "q": "Is there an example of hosting a remote MCP server as a Volcano function?",
+    "kind": "question",
+    "expected": [
+      "/cookbook/mcp-server"
+    ],
+    "answer": "small MCP server on a public HTTPS URL as a Volcano function"
+  },
+  {
+    "q": "How do I connect Claude Code to my Volcano project over MCP?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/interfaces/mcp"
+    ],
+    "answer": "It takes the same project access token as the REST API"
+  },
+  {
+    "q": "Does the JavaScript SDK throw exceptions or return errors?",
+    "kind": "question",
+    "expected": [
+      "/docs/sdk/js/error-handling"
+    ],
+    "answer": "Rather than throwing exceptions, methods return error"
+  },
+  {
+    "q": "Why does invoking a function from the Ruby SDK with the anon key get refused?",
+    "kind": "question",
+    "expected": [
+      "/docs/sdk/ruby/functions",
+      "/docs/platform/authentication/security/anon-keys"
+    ],
+    "answer": "authentication-only permissions do not allow invocation"
+  },
+  {
+    "q": "volcano CLI exit code 3",
+    "kind": "identifier",
+    "expected": [
+      "/docs/cli/scripting"
+    ],
+    "answer": "No project is selected"
+  },
+  {
+    "q": "X-Volcano-Execution-Name",
+    "kind": "identifier",
+    "expected": [
+      "/docs/platform/functions/durable-functions"
+    ],
+    "answer": "is the idempotency key"
+  },
+  {
+    "q": "409 ownership_verification_required",
+    "kind": "identifier",
+    "expected": [
+      "/docs/platform/frontends/domain-verification"
+    ],
+    "answer": "Until DNS serves your record, Volcano answers"
+  },
+  {
+    "q": "403 plan_required",
+    "kind": "identifier",
+    "expected": [
+      "/docs/platform/api-reference/errors",
+      "/docs/platform/guides/plans-and-limits"
+    ],
+    "answer": "a feature the plan does not include"
+  },
+  {
+    "q": "AuthRefreshDiscardedError",
+    "kind": "identifier",
+    "expected": [
+      "/docs/sdk/js/error-handling"
+    ],
+    "answer": "a successful refresh result that the SDK discarded"
+  },
+  {
+    "q": "Can I write a durable workflow in Ruby?",
+    "kind": "hard",
+    "expected": [
+      "/docs/platform/functions/durable-functions",
+      "/docs/sdk/ruby"
+    ],
+    "answer": "which the JavaScript and Python SDKs have and Ruby does not"
+  },
+  {
+    "q": "python client pip package minimum python version",
+    "kind": "hard",
+    "expected": [
+      "/docs/sdk/python",
+      "/docs/sdk/python/versions"
+    ],
+    "answer": "Python 3.11 or later is required"
+  },
+  {
+    "q": "leader election so only one worker runs a cleanup job at a time",
+    "kind": "hard",
+    "expected": [
+      "/docs/platform/locks/javascript-sdk",
+      "/docs/sdk/js/locks",
+      "/docs/platform/api-reference/locks"
+    ],
+    "answer": "only the lease owner runs"
+  },
+  {
+    "q": "default access rules on a newly created storage bucket",
+    "kind": "hard",
+    "expected": [
+      "/cookbook/photo-sharing",
+      "/docs/platform/storage/policies"
+    ],
+    "answer": "A new bucket comes with four owner-only policies"
+  },
+  {
+    "q": "serve my backend under /api on the same origin as my site so I can use cookies instead of tokens",
+    "kind": "hard",
+    "expected": [
+      "/docs/platform/frontends/function-routes"
+    ],
+    "answer": "The browser stays on your site's origin"
+  },
+  {
+    "q": "auth rate limit 429 signin",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/authentication/configuration/rate-limiting"
+    ],
+    "answer": "counts reset at the top of each hour"
+  },
+  {
+    "q": "password hashing algorithm",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/authentication/configuration/password-requirements"
+    ],
+    "answer": "New passwords are hashed with Argon2id."
+  },
+  {
+    "q": "hosted login pages redirect urls",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/authentication/managed-hosted-pages"
+    ],
+    "answer": null
+  },
+  {
+    "q": "frontend preview promote",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/frontends/previews",
+      "/docs/cli/frontends"
+    ],
+    "answer": "then promote it without rebuilding"
+  },
+  {
+    "q": "auth cors allowed origins",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/authentication/configuration/cors"
+    ],
+    "answer": null
+  },
+  {
+    "q": "disable cli telemetry",
+    "kind": "keyword",
+    "expected": [
+      "/docs/cli/telemetry"
+    ],
+    "answer": "VOLCANO_TELEMETRY_DISABLED=1"
+  },
+  {
+    "q": "share project fork link",
+    "kind": "keyword",
+    "expected": [
+      "/docs/platform/projects/sharing",
+      "/docs/cli/share"
+    ],
+    "answer": null
+  },
+  {
+    "q": "realtime chat app example",
+    "kind": "keyword",
+    "expected": [
+      "/cookbook/realtime-chat"
+    ],
+    "answer": null
+  },
+  {
+    "q": "Can I restrict signups to my company's email domain?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/authentication/configuration/email-domain-allowlist"
+    ],
+    "answer": "SUPERAGENT plan required."
+  },
+  {
+    "q": "What status code do my app's users get when Volcano stops serving my project?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/guides/unavailable-responses"
+    ],
+    "answer": "503 Service Unavailable"
+  },
+  {
+    "q": "How long do I have to restore my account after deleting it?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/guides/account-deletion"
+    ],
+    "answer": "30-day recovery period"
+  },
+  {
+    "q": "Do durable function waits take their real time when I run locally?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/guides/durable-functions-locally"
+    ],
+    "answer": "a wait resolves immediately in local mode"
+  },
+  {
+    "q": "Which credentials can read function logs?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/functions/logs",
+      "/docs/cli/logs"
+    ],
+    "answer": "anon keys, and service keys do not grant log access"
+  },
+  {
+    "q": "What's the largest request body the database REST API accepts?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/databases/rest-api",
+      "/docs/platform/api-reference/databases"
+    ],
+    "answer": "A request body can be up to 4 MiB."
+  },
+  {
+    "q": "When do I get alerted that a scheduled function keeps failing?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/projects/notifications",
+      "/docs/platform/functions/scheduled-invocations"
+    ],
+    "answer": "failed 3 times in a row"
+  },
+  {
+    "q": "Can I upload a function as a ZIP archive instead of tar.gz?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/functions/upload-api",
+      "/docs/platform/api-reference/functions"
+    ],
+    "answer": "Upload a function as a ZIP or"
+  },
+  {
+    "q": "Which Ruby version does the Ruby SDK require?",
+    "kind": "question",
+    "expected": [
+      "/docs/sdk/ruby",
+      "/docs/sdk/ruby/versions"
+    ],
+    "answer": "Ruby 3.3 or later is required"
+  },
+  {
+    "q": "Does my site stay up while a new frontend deployment is building?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/frontends/overview",
+      "/docs/platform/projects/health"
+    ],
+    "answer": "the live build keeps serving until the new one is ready"
+  },
+  {
+    "q": "If someone forks my shared project, do they get my database rows?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/projects/sharing",
+      "/docs/cli/share"
+    ],
+    "answer": "A fork never carries your data"
+  },
+  {
+    "q": "Do I need a separate package for realtime in a Next.js app?",
+    "kind": "question",
+    "expected": [
+      "/docs/sdk/js/nextjs",
+      "/docs/sdk/js/realtime"
+    ],
+    "answer": "no separate package install is required"
+  },
+  {
+    "q": "Can a read-only project access token read notification settings?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/api-reference/notifications",
+      "/docs/platform/projects/notifications"
+    ],
+    "answer": "project access token is refused all four with"
+  },
+  {
+    "q": "What rows can the anon role see on a table with RLS enabled but no policies?",
+    "kind": "question",
+    "expected": [
+      "/docs/platform/databases/database-roles",
+      "/docs/platform/databases/row-level-security"
+    ],
+    "answer": "see no rows"
+  },
+  {
+    "q": "Volcano-Webhook-Signature",
+    "kind": "identifier",
+    "expected": [
+      "/docs/platform/projects/notifications"
+    ],
+    "answer": "followed by the hex HMAC-SHA256 of"
+  },
+  {
+    "q": "variable_environment_limit_reached",
+    "kind": "identifier",
+    "expected": [
+      "/docs/platform/projects/variable-environments"
+    ],
+    "answer": "A Project may have up to 100 custom Environments."
+  },
+  {
+    "q": "volcano docs sync",
+    "kind": "identifier",
+    "expected": [
+      "/docs/cli/docs-search"
+    ],
+    "answer": "After that they never touch the network"
+  },
+  {
+    "q": "resource_provisioning_stalled",
+    "kind": "identifier",
+    "expected": [
+      "/docs/platform/projects/health"
+    ],
+    "answer": "A build that runs for 45 minutes or more is"
+  },
+  {
+    "q": "serve a separate docs app under /docs on my main domain with shared cookies",
+    "kind": "hard",
+    "expected": [
+      "/docs/platform/frontends/frontend-routes"
+    ],
+    "answer": "on the same hostname, certificate, and cookies"
+  },
+  {
+    "q": "python sdk file upload default mime type",
+    "kind": "hard",
+    "expected": [
+      "/docs/sdk/python/storage"
+    ],
+    "answer": "application/octet-stream"
+  },
+  {
+    "q": "do the JS and Python SDK version numbers need to match",
+    "kind": "hard",
+    "expected": [
+      "/docs/sdk/js/versions",
+      "/docs/sdk/python/versions"
+    ],
+    "answer": "matching numbers are not a compatibility requirement"
+  },
+  {
+    "q": "ruby realtime websocket behind a corporate proxy",
+    "kind": "hard",
+    "expected": [
+      "/docs/sdk/ruby/realtime"
+    ],
+    "answer": "network proxies must allow those upgrades"
+  }
+]
