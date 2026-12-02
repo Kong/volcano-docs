@@ -175,9 +175,11 @@ To move an exported frontend, move its files and update
 `workspace` is relative to the configured project root. `app_root` is relative
 to that workspace. Volcano packages the entire workspace, including shared
 packages and dependency manifests, subject to the normal source exclusions.
-Both paths must be clean relative paths contained within their parent. A
-missing workspace, or an app root the frontend is not detected at, fails
-deployment.
+Both paths must be clean relative paths contained within their parent, or the
+run fails. A missing workspace, or an app root with no app there, makes the
+frontend one Volcano can't build: the run leaves it out while it isn't live and
+fails with `source_invalid` once it is, as described in [Exported projects with
+multiple frontends](#exported-projects-with-multiple-frontends).
 
 Omitting `workspace` keeps `frontends/<name>`. An explicit `"workspace": ""`
 selects the project root. For a shared monorepo, give both frontends an empty
@@ -1049,8 +1051,11 @@ same way, with code `project_deleting`.
 off, the project was disconnected or its binding changed before execution, the
 project was deleted, or the commit contains no deployable resource, no
 migrations to apply, and no TypeScript function without an entry, with no required
-frontend source missing. A configured frontend that cannot be found fails with
-`source_invalid` before anything deploys.
+frontend source missing. A frontend that `.volcano/source-layout.json` names
+and Volcano can't build is left out while it isn't live, so it doesn't count as
+something to deploy; once it is live, the run fails with `source_invalid`
+instead. A configured frontend that cannot be found fails with `source_invalid`
+before anything deploys.
 
 ## Unchanged functions and frontends
 
