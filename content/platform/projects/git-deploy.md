@@ -140,8 +140,8 @@ and writes `.volcano/source-layout.json` with its name and app root. When that
 file is present, every listed frontend deploys on each production-branch push.
 The single frontend selection applies to repositories without that file.
 Functions continue to deploy from `volcano/functions/` when Deploy functions is
-on. These pushes deploy all configured resources; they do not filter by changed
-paths.
+on. Each listed frontend is compared on its own: a push leaves one that is
+[unchanged](#unchanged-functions-and-frontends) on its current deployment.
 
 ### Choose frontend workspaces
 
@@ -542,9 +542,10 @@ curl -X PUT "https://api.volcano.dev/projects/$PROJECT_ID/git-deploy-settings" \
 | `frontend_name`       | Legacy frontend to deploy. In Git mode, explicitly send an empty string to stop deploying it; omission cannot clear an existing selection. In platform mode, omit or empty to deploy no frontend. The frontend does not have to exist yet — it is created on the first deploy.                                  |
 | `frontend_app_root`   | App root the frontend builds from, relative to `root_directory`. Requires `frontend_name`; omit for the build root itself.                                                                                                                                                                                      |
 | `apply_migrations`    | Apply the commit's pending migrations before anything deploys. Off until you turn it on. Omitting it keeps the saved value. See [Apply migrations on push](#apply-migrations-on-push).                                                                                                                          |
+| `skip_unchanged`      | Leave a function or frontend on its current deployment when the push would deploy the same code the same way. On until you turn it off. Omitting it keeps the saved value. See [Unchanged functions and frontends](#unchanged-functions-and-frontends).                                                         |
 
-This is a full replace, except `apply_migrations`: send every other field you
-want to keep.
+This is a full replace, except `apply_migrations` and `skip_unchanged`: send
+every other field you want to keep.
 
 ## 5. Push
 
@@ -554,7 +555,10 @@ git push origin main
 
 Volcano receives the webhook, records a deployment run for the commit, downloads
 that exact commit, applies its migrations when `apply_migrations` is on, builds
-one archive per function plus one for the frontend, and dispatches the deploys. Functions and the frontend deploy concurrently;
+one archive per function plus one for the frontend, and dispatches the deploys.
+A function or frontend whose archive is
+[unchanged](#unchanged-functions-and-frontends) since its live deployment stays
+on it. Functions and the frontend deploy concurrently;
 traffic stays on the live version until each new deployment is ready.
 
 Watch the result through the project's deployment feed:
@@ -583,6 +587,7 @@ curl "https://api.volcano.dev/projects/$PROJECT_ID/git-deployment-runs?limit=10"
       "branch": "main",
       "commit_sha": "4f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39",
       "apply_migrations": true,
+      "skip_unchanged": true,
       "migration_runs": [
         {
           "id": "7f3a1c2e-5d4b-4a91-8c6f-2b1e9d0a4c73",
@@ -608,14 +613,14 @@ response's `next_cursor`. Get one run at
 `GET /projects/{id}/git-deployment-runs/{runId}`. Project access tokens can read
 runs, including read-only ones.
 
-| `status`     | Meaning                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------ |
-| `pending`    | Waiting for a worker, or for the project's previous run to finish                          |
-| `running`    | Applying migrations or deploying                                                           |
-| `succeeded`  | Every deployment the run dispatched succeeded, or the commit only had migrations to apply  |
-| `failed`     | Stopped; `error` says why                                                                  |
-| `superseded` | A newer push replaced the run before it started                                            |
-| `skipped`    | Nothing to deploy; `error` says why, such as `nothing_to_deploy` or `auto_deploy_disabled` |
+| `status`     | Meaning                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `pending`    | Waiting for a worker, or for the project's previous run to finish                                                       |
+| `running`    | Applying migrations or deploying                                                                                        |
+| `succeeded`  | Every deployment the run dispatched succeeded, every resource was unchanged, or the commit only had migrations to apply |
+| `failed`     | Stopped; `error` says why                                                                                               |
+| `superseded` | A newer push replaced the run before it started                                                                         |
+| `skipped`    | Nothing to deploy; `error` says why, such as `nothing_to_deploy` or `auto_deploy_disabled`                              |
 
 Other runs have no `error`. A failed run's `error.code` is one of the
 following. The four migration codes stop the push before anything deploys.
@@ -838,7 +843,8 @@ volcano git migrations on
 It asks you to confirm; `--yes` skips the prompt, for CI and agents.
 `volcano git migrations off` turns it off, and `volcano git status` shows it.
 
-Over the API, the settings `PUT` is a full replace, except `apply_migrations`. In platform
+Over the API, the settings `PUT` is a full replace, except `apply_migrations` and
+`skip_unchanged`. In platform
 mode, omitting `frontend_name` clears it. In Git mode, stopping the selected
 legacy frontend requires an explicit `"frontend_name": ""`; omission is refused.
 Read the saved settings first:
@@ -1005,11 +1011,14 @@ from the current connection.
 commit while a run for the same connection is still pending or running, does not
 create a second deployment. Changing the connection allows a fresh run of that
 commit. Pushing that commit again after the earlier run reached a terminal
-state does deploy again, so you can retry a failed deploy by re-pushing.
+state starts a new run, which deploys whatever is not already live from it,
+so you can retry a failed deploy by re-pushing. Resources the earlier run did
+deploy stay [unchanged](#unchanged-functions-and-frontends).
 
-**Every configured resource redeploys on every push.** There is no per-file
-change detection yet: a commit that touches only the frontend still redeploys
-the functions, and vice versa.
+**Unchanged functions and frontends stay on their current deployment.** A
+push redeploys only the functions and frontends whose content or deploy
+settings changed. See
+[Unchanged functions and frontends](#unchanged-functions-and-frontends).
 
 **A frontend served by a promoted [preview](../frontends/previews.md) is not
 deployed.** The push fails the frontend's deployment with an error that says to
@@ -1029,6 +1038,103 @@ migrations to apply, and no TypeScript function without an entry, with no requir
 frontend source missing. A configured frontend that cannot be found fails with
 `source_invalid` before anything deploys.
 
+## Unchanged functions and frontends
+
+A push leaves a function or frontend on its current deployment when it would
+deploy exactly what that deployment already runs, the same way. A commit that
+changes only the frontend does not rebuild your functions, and a commit that
+changes one function does not redeploy the others. Volcano decides from the
+content of what it would deploy, not from the paths the commit touched, so a
+force push, a squash, or a missed webhook cannot make it skip a change.
+
+When in doubt, Volcano deploys. Anything it cannot read or compare, and any
+error while comparing, deploys the resource as before.
+
+### What counts as changed
+
+**A function** is compared by a digest of the archive the push would upload:
+the function's own files, every shared file or directory whose name starts with
+`_` under `volcano/` and `volcano/functions/`, and the dependency manifests it
+installs from. The function stays only when all of these hold:
+
+- its live deployment succeeded, has nothing pending, and was built by a push
+  or a verified commit from the repository connected now;
+- that deployment was built from a byte-identical archive, by the same version
+  of Volcano's function build;
+- the runtime, handler, kind, memory, timeout, disk, regions, and variable
+  scope are the same as the push would set;
+- no project variable was created, changed, or deleted since that deployment,
+  and the function's variable scope did not change;
+- no promoted [preview](../frontends/previews.md) serves it.
+
+**A frontend** is compared by a digest of every file its archive holds: the
+whole build workspace except `node_modules`, `vendor`, `.git`, and `.volcano`.
+It stays only when its live deployment compiled its own source from a push or a
+verified commit of the repository connected now, with the same files, app root,
+framework, build, build variable values, sizing, and regions, and no promoted
+preview serves it.
+
+Sandboxes deploy on every push, as before. Migrations already apply once per
+file: a push applies only the files the database's history does not record.
+
+### What redeploys everything
+
+Expect a push to redeploy resources whose own code did not change when:
+
+- **shared code changes.** Every function's archive holds the `_`-prefixed
+  shared files, so changing one redeploys every function;
+- **a frontend builds from the project root.** Its archive holds `volcano/`,
+  so a push that changes only functions or migrations rebuilds it too;
+- **a variable changes.** After any project variable is created, changed, or
+  deleted, every function redeploys on the next push. A frontend rebuilds when
+  the values of the variables its build reads changed;
+- **a resource was deployed some other way since the last push.** A direct
+  deploy, a redeploy, or a rollback leaves a deployment the next push does not
+  recognize, so the push puts the repository's code back;
+- **Volcano changes how it builds.** A change to the function or frontend build,
+  or to the SDK a durable function's build installs, redeploys each resource
+  once;
+- **it is the first push after you connect a repository**, or after Volcano
+  began recording what it compares. A resource a template installed, or one
+  built before the project connected to its current repository, deploys once
+  and is compared from then on.
+
+### Check what a push left alone
+
+A function or frontend left alone gets no new deployment: the
+[deployment feed](../guides/deployment-source.md) shows nothing new for it, and
+its current deployment keeps serving. The run records it as unchanged and
+counts it as a success, so a push that changes nothing ends `succeeded`. The
+run's `skip_unchanged` says whether it asked to leave unchanged resources
+alone; the run API does not list them per resource.
+
+### Turn it off
+
+`skip_unchanged` is on for every project. Turn it off to deploy every function
+and frontend on every push. The settings `PUT` is a full replace, so read the
+saved settings first and send them back with `skip_unchanged` off; omitting
+`frontend_name` in platform mode stops deploying the frontend. With the
+settings from step 4:
+
+```bash
+curl -X PUT "https://api.volcano.dev/projects/$PROJECT_ID/git-deploy-settings" \
+  -H "Authorization: Bearer $VOLCANO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "auto_deploy_enabled": true,
+    "deploy_functions": true,
+    "frontend_name": "web",
+    "frontend_app_root": "web",
+    "skip_unchanged": false
+  }'
+```
+
+A run snapshots the setting when the push arrives.
+
+Skipping takes effect only where the `git_deploy.skip_unchanged` capability is
+available. Check [`GET /capabilities`](../api-reference/overview.md#capabilities); elsewhere every push deploys every function
+and frontend, and the setting still reads and saves.
+
 ## Deploying directly while connected
 
 Connecting a repository does not disable the CLI or the dashboard. A connected
@@ -1038,7 +1144,8 @@ deploy, and those deploys take effect immediately.
 They are not durable, though, and the two ways they can go are opposite:
 
 - **A resource that also exists in the repository is reverted by the next
-  push.** The push redeploys it from the commit, discarding what you uploaded.
+  push.** The push redeploys it from the commit, discarding what you uploaded,
+  even when the commit did not change it.
   Nothing warns you at upload time, and the revert looks like an ordinary
   deployment.
 - **A resource that does not exist in the repository survives.** Pushes never
