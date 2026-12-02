@@ -1347,6 +1347,11 @@ During an active run, LavaFlow picks up the revision at its next checkpoint. If 
 
 When a Slack report still has its source link, open the card and select **Open Slack thread**.
 
+The API reads the same history with `GET /lavaflow/issue-prompts?project_id=…&issue_id=…`.
+Send the history's `version` as `expected_version` to `POST /lavaflow/issue-prompts` when you add a `follow_up` or `replace` the request.
+When retrying an explicit restart through `POST /lavaflow/runs`, supply the previous run as `after_run_id`. Volcano returns a run that already followed it, so retrying the request keeps one successor.
+
+
 Choose **Load older issues** in **Done** to see earlier outcomes.
 Use the **Runs** tab to see individual runs.
 
