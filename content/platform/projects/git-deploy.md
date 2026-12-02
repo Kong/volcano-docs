@@ -143,6 +143,20 @@ Functions continue to deploy from `volcano/functions/` when Deploy functions is
 on. Each listed frontend is compared on its own: a push leaves one that is
 [unchanged](#unchanged-functions-and-frontends) on its current deployment.
 
+A listed frontend that Volcano can tell the
+[frontend build](../frontends/deploy.md) would refuse, by the checks
+[import preflight](import-from-github.md#what-preflight-finds) reports, is
+handled by whether it is live:
+
+- **Not live yet**, such as a frontend newly added to the file or one whose
+  first deployment failed: the push leaves it out and deploys the rest. When
+  nothing else deploys, the run is `skipped` with `nothing_to_deploy`, and the
+  message names the frontend and why.
+- **Live**: the push refuses the commit. The run fails with `source_invalid`
+  before migrations or any deploy, and `message` names the frontend and why. The
+  live deployment keeps serving. Fix the frontend, or remove its mapping to stop
+  deploying it, and push again.
+
 ### Choose frontend workspaces
 
 To move an exported frontend, move its files and update
@@ -1312,7 +1326,9 @@ nearest `package.json` above it must build it with `next build <dir>`. A
 configured frontend that is not found fails the run with `source_invalid`
 before migrations, configuration updates, or resource deployments start.
 Correct the paths and push again. With `.volcano/source-layout.json`, each
-frontend uses its declared workspace and app root instead.
+frontend uses its declared workspace and app root instead. A listed frontend
+Volcano can't build is left out, or refuses the push when it is live; see
+[Exported projects with multiple frontends](#exported-projects-with-multiple-frontends).
 
 **Signed-in users or anon keys get `404` from a function you deployed.** New
 functions are `private`, which admits only service keys and schedulers and
@@ -1328,6 +1344,8 @@ keep getting not-found for that long after you widen the level. See
 
 ## Related
 
+- [Import a GitHub repository](import-from-github.md) — create a new project
+  from an existing repository and queue its first deployment
 - [Configuration manifest](configuration.md) — the declarative
   `volcano-config.yaml` reference
 - [Creating functions](../functions/creating-functions.md) — the same

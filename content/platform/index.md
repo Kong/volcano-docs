@@ -164,15 +164,16 @@ Next.js, static or server-rendered, served from the edge. A failed build never r
 
 ### Projects
 
-| Guide                                                      | Description                                                                          |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [Deploy from GitHub](projects/git-deploy.md)               | Connect a repo and deploy on every push to the production branch                     |
-| [Export your source to GitHub](projects/export-to-git.md)  | Initialize an empty repository with a project's stored source and deploy it from Git |
-| [Sharing and forking](projects/sharing.md)                 | Publish a project so anyone can deploy their own copy                                |
-| [Configuration manifest](projects/configuration.md)        | Declarative `volcano-config.yaml` reference (config deploy/pull)                     |
-| [Variable Environments](projects/variable-environments.md) | Create and manage Project variable Environments                                      |
-| [Project health](projects/health.md)                       | Check project health and review operation failures and blocked storage use           |
-| [Notifications](projects/notifications.md)                 | Get an email or a signed webhook when a scheduled function keeps failing             |
+| Guide                                                        | Description                                                                          |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| [Deploy from GitHub](projects/git-deploy.md)                 | Connect a repo and deploy on every push to the production branch                     |
+| [Export your source to GitHub](projects/export-to-git.md)    | Initialize an empty repository with a project's stored source and deploy it from Git |
+| [Import a GitHub repository](projects/import-from-github.md) | Create a new project from an existing repository and queue its first deployment      |
+| [Sharing and forking](projects/sharing.md)                   | Publish a project so anyone can deploy their own copy                                |
+| [Configuration manifest](projects/configuration.md)          | Declarative `volcano-config.yaml` reference (config deploy/pull)                     |
+| [Variable Environments](projects/variable-environments.md)   | Create and manage Project variable Environments                                      |
+| [Project health](projects/health.md)                         | Check project health and review operation failures and blocked storage use           |
+| [Notifications](projects/notifications.md)                   | Get an email or a signed webhook when a scheduled function keeps failing             |
 
 ## API reference
 
