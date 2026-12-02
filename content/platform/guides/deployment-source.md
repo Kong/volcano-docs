@@ -131,18 +131,18 @@ curl -H "Authorization: Bearer $VOLCANO_TOKEN" \
 }
 ```
 
-A frontend deployed from another frontend's build carries the commit of the deployment it publishes. A redeploy reports no commit; it serves the code of the deployment that built its artifact.
+A frontend deployed from another frontend's build carries the commit the deploy client reported for the deployment it publishes. When a [Git deployment run](#git-deployment-runs) made that deployment, the new deployment has no `commit`. A redeploy reports no commit; it serves the code of the deployment that built its artifact.
 
 ### Git deployment runs
 
-A deployment that a [Git deployment run](../projects/git-deploy.md#check-deployment-runs) made also returns `git_deployment_run_id`, the run's ID. Its `commit` is the commit the run deployed, with the `branch` the run deployed it from. The run fetched the commit's files from the connected repository itself, so the commit is `dirty: false` and `verification: files`. Deployments from one push share a `git_deployment_run_id`; group by it to see what each push deployed.
+A deployment that a [Git deployment run](../projects/git-deploy.md#check-deployment-runs) made also returns `git_deployment_run_id`, the run's ID. Its `commit` is the commit the run deployed, with the `branch` the run deployed it from. The run fetched the commit's files from the connected repository itself, so the commit is `dirty: false` and `verification: files`, for function and durable function deployments too: they are the exception to the `files` level above being frontend-only. Deployments from one run, started by a push or [without pushing](../projects/git-deploy.md#deploy-without-pushing), share a `git_deployment_run_id`; group by it to see what each run deployed.
 
 ```json
 {
   "id": "9d41…",
   "status": "active",
   "deploy_source": "git",
-  "git_deployment_run_id": "3c9e7b1a-4f2d-4e8a-9b6c-1d0e2f3a4b5c",
+  "git_deployment_run_id": "b7d2e5f8-1a3c-4e6b-8d9f-0c2a4b6e8f1d",
   "commit": {
     "repository": "acme/app",
     "sha": "4f1c2b7d9e0a8b3c6d5e4f3a2b1c0d9e8f7a6b5c",
@@ -155,8 +155,6 @@ A deployment that a [Git deployment run](../projects/git-deploy.md#check-deploym
 ```
 
 `branch` and `git_deployment_run_id` are absent on any other deployment.
-
-A frontend deployment that publishes a Git deployment run's build, rather than building its own, has no `commit` and no `git_deployment_run_id`.
 
 ## Attribution
 
