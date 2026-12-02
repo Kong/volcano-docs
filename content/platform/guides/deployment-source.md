@@ -105,7 +105,7 @@ A commit Volcano can't verify is still recorded, with `verification: none`, and 
 
 A function or durable function commit is `repository` when `repository` is the project's connected repository, matched by repository ID, `sha` is on its production branch, and the commit is reported with `dirty: false`. Any other function commit, and one Volcano can't check in time, is `none`.
 
-Function and frontend deployment listings, the project deployment feed, and `GET /deployments` return the commit. A deployment whose client reported none has no `commit`:
+Function and frontend deployment listings, the project deployment feed, and `GET /deployments` return the commit. A deployment with no reported commit and no [Git deployment run](#git-deployment-runs) has no `commit`:
 
 ```bash
 curl -H "Authorization: Bearer $VOLCANO_TOKEN" \
@@ -132,6 +132,29 @@ curl -H "Authorization: Bearer $VOLCANO_TOKEN" \
 ```
 
 A frontend deployed from another frontend's build carries the commit of the deployment it publishes. A redeploy reports no commit; it serves the code of the deployment that built its artifact.
+
+### Git deployment runs
+
+A deployment that a [Git deployment run](../projects/git-deploy.md#check-deployment-runs) made also returns `git_deployment_run_id`, the run's ID. Its `commit` is the commit the run deployed, with the `branch` the run deployed it from. The run fetched the commit's files from the connected repository itself, so the commit is `dirty: false` and `verification: files`. Deployments from one push share a `git_deployment_run_id`; group by it to see what each push deployed.
+
+```json
+{
+  "id": "9d41…",
+  "status": "active",
+  "deploy_source": "git",
+  "git_deployment_run_id": "3c9e7b1a-4f2d-4e8a-9b6c-1d0e2f3a4b5c",
+  "commit": {
+    "repository": "acme/app",
+    "sha": "4f1c2b7d9e0a8b3c6d5e4f3a2b1c0d9e8f7a6b5c",
+    "branch": "main",
+    "dirty": false,
+    "verified": true,
+    "verification": "files"
+  }
+}
+```
+
+`branch` and `git_deployment_run_id` are absent on any other deployment.
 
 ## Attribution
 
