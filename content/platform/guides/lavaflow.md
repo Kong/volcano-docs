@@ -1339,10 +1339,13 @@ Open **LavaFlow → Board** in your project's dashboard.
 Check **Blocked** for issues that need a decision or whose run did not finish successfully.
 **Done** holds completed diagnoses, merged fixes, resolved issues, and ignored issues.
 
-With LavaFlow on, the project owner can choose the **New issue** card at the top of **Ready**, describe what to fix, and select **Send to LavaFlow**.
-The issue appears in **Ready** as soon as it's saved, and LavaFlow starts a run for it.
-Open the issue card to read the request or see the latest run's details.
-If LavaFlow could not start a run, the project owner can open the card and select **Start run** when that action is available. See [Start a run](#start-a-run) for the requirements and run limits.
+As the project owner, choose **New issue** at the top of **Ready**. The **Project** picker shows where your issue will go. It defaults to the current project and keeps your draft when you select another one. Describe what to fix and select **Send to LavaFlow**. If you choose a different project, the dashboard opens that project's board after saving the issue.
+
+Open a written issue card and select **Prompts** to read the original request and later revisions in order. Use **Add follow-up** to give LavaFlow more context or **Edit prompt** to replace the current request. Open **Run** to follow progress and see which prompt LavaFlow picked up. **Summary** shows the diagnosis and any fix details.
+
+During an active run, LavaFlow picks up the revision at its next checkpoint. If it already opened a pull request it can update, it reviews the change and adds it to that pull request. You still merge the fix yourself. If the run ended without an open pull request, choose **Save and run again** to start a new run on the same issue. If it cannot start, your revision stays saved. See [Start a run](#start-a-run) for requirements and limits.
+
+When a Slack report still has its source link, open the card and select **Open Slack thread**.
 
 Choose **Load older issues** in **Done** to see earlier outcomes.
 Use the **Runs** tab to see individual runs.
