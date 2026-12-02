@@ -176,7 +176,9 @@ don't deploy it until you make it an app Volcano can build and select it in the
 project's [Git deploy settings](git-deploy.md#4-turn-on-auto-deploy). One that
 `.volcano/source-layout.json` names is left out of later pushes until Volcano
 can build it, as described in [Exported projects with multiple
-frontends](git-deploy.md#exported-projects-with-multiple-frontends).
+frontends](git-deploy.md#exported-projects-with-multiple-frontends). Once it has
+deployed, a later commit that makes it unbuildable fails that push with
+`source_invalid`.
 
 Two findings block the import, so `readiness` is `blocked` and the import
 can't start: `github.unsupported_function` for a function holding TypeScript
