@@ -156,6 +156,8 @@ A deployment that a [Git deployment run](../projects/git-deploy.md#check-deploym
 
 `branch` and `git_deployment_run_id` are absent on any other deployment.
 
+A frontend deployment that publishes a Git deployment run's build, rather than building its own, has no `commit` and no `git_deployment_run_id`.
+
 ## Attribution
 
 Request-initiated deployments (`cli`, `web`, `api`) also record `initiated_by`, the platform user that triggered them. `git` and `system` deployments have no user actor, so `initiated_by` is absent.
