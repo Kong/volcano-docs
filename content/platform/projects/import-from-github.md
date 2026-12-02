@@ -18,7 +18,11 @@ curl -X POST "https://api.volcano.dev/imports/github/runs" \
     "source_id": "812345678",
     "project_name": "storefront",
     "target": "production",
-    "preflight_fingerprint": "sha256:5d1e…"
+    "branch": "main",
+    "preflight_fingerprint": "sha256:5d1e…",
+    "variables": [
+      { "name": "STRIPE_SECRET_KEY", "value": "sk_live_…" }
+    ]
   }'
 ```
 
@@ -165,10 +169,14 @@ repository:
 supported frontend. When it is `false`, `readiness` is `blocked` by the finding
 `import.nothing_deployable`, whose message names what was found.
 
-An unsupported frontend, including one that `.volcano/source-layout.json`
-names, is left out of the import's first deployment, and later pushes leave it
-out too until it is an app Volcano can build. Its `github.unsupported_frontend`
-finding is a warning; everything else deploys.
+An unsupported frontend is left out of the import's first deployment. Its
+`github.unsupported_frontend` finding is a warning; everything else deploys.
+An unsupported frontend at the root directory isn't selected, so later pushes
+don't deploy it until you make it an app Volcano can build and select it in the
+project's [Git deploy settings](git-deploy.md#4-turn-on-auto-deploy). One that
+`.volcano/source-layout.json` names is left out of later pushes until Volcano
+can build it, as described in [Exported projects with multiple
+frontends](git-deploy.md#exported-projects-with-multiple-frontends).
 
 Two findings block the import, so `readiness` is `blocked` and the import
 can't start: `github.unsupported_function` for a function holding TypeScript
@@ -236,7 +244,7 @@ curl -X POST "https://api.volcano.dev/imports/github/runs" \
 | --- | --- |
 | `preflight_fingerprint` | The `fingerprint` of the report you showed the user. |
 | `variables` | Project variables to store before the first deployment, up to 500. Volcano reads nothing from the repository's env files. |
-| `deploy_migrations` | Turns on applying migrations for later pushes. Defaults to `false`. |
+| `deploy_migrations` | Sets the project's `apply_migrations` Git deploy setting, so later pushes apply the commit's migrations; the first deployment never does. Defaults to `false`. It lets anyone who can push to the branch run SQL as the database owner, so protect the branch first, as in [Apply migrations on push](git-deploy.md#apply-migrations-on-push). |
 
 The import creates the project and connects it to the repository with:
 
@@ -261,7 +269,7 @@ show the user the new report.
 | `400` | `feature_unavailable` | `deploy_migrations` is `true` while database migrations are unavailable. |
 | `409` | | The preflight is stale, the idempotency key was reused with another body, or the project name is taken. |
 | `413` | | The request body is larger than 1 MiB. |
-| `422` | `import_source_not_importable` | Nothing in the commit can be deployed. `error` gives the reason. |
+| `422` | `import_source_not_importable` | Preflight's `readiness` is `blocked`: nothing in the commit can be deployed, or a function holds TypeScript with no entry the build compiles. `error` gives the blocking finding's message. |
 | `422` | `import_repository_empty`, `import_branch_not_found`, `import_source_invalid` | As for preflight; so are `403`, `404` and `429`. |
 
 ## Follow the first deployment
@@ -292,5 +300,5 @@ then apply them by pushing with migrations on, as described in
 - [Deploy from GitHub](git-deploy.md) — what each push deploys after the import
 - [Export your source to GitHub](export-to-git.md) — the opposite direction,
   from a Volcano project to a new repository
-- [Variable environments](variable-environments.md) — managing the variables
-  you set at import
+- [Environment variables](../functions/environment-variables.md) — managing the
+  variables you set at import
