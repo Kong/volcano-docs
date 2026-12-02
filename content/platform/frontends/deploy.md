@@ -246,6 +246,12 @@ Next.js reads them during the build; keep secrets in project variables instead.
 | npm     | The version bundled with that Node.js (npm 10 on Node.js 22), unless `packageManager` pins another; see [Dependencies](#dependencies) |
 | Next.js | 15 or 16                                                                                                                              |
 
+Git deploys and imports from GitHub or Vercel accept a Next.js release up to
+the minor Volcano tests, listed with the
+[pinned versions](/platform/api-reference/frontend-endpoints#create-frontend-deployment).
+A release from a newer minor is reported as an unsupported frontend instead of
+being built.
+
 Volcano runs your `build` script, or `next build` when there is none. On
 Next.js 16, where Turbopack is the default, it adds `--webpack` to `next build`.
 The server runtime uses the same Node.js major as the build, but its patch
