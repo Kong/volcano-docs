@@ -1275,6 +1275,11 @@ curl -X POST "https://api.volcano.dev/lavaflow/runs" \
   -d '{"project_id": "'"$PROJECT_ID"'", "issue_id": "'"$ISSUE_ID"'"}'
 ```
 
+To run a written issue again after revising its prompt, include the previous
+run's ID as `after_run_id` in the same request body. Use the same ID when
+retrying the request. If a run already followed it, Volcano returns that run
+instead of starting another.
+
 The run is queued and answers `202`. It follows the project's settings, as a
 run LavaFlow starts on its own does. [Follow it](#follow-runs) by its `id`:
 
@@ -1339,21 +1344,65 @@ Open **LavaFlow → Board** in your project's dashboard.
 Check **Blocked** for issues that need a decision or whose run did not finish successfully.
 **Done** holds completed diagnoses, merged fixes, resolved issues, and ignored issues.
 
-As the project owner, choose **New issue** at the top of **Ready**. The **Project** picker shows where your issue will go. It defaults to the current project and keeps your draft when you select another one. Describe what to fix and select **Send to LavaFlow**. If you choose a different project, the dashboard opens that project's board after saving the issue.
+With LavaFlow on, the project owner can choose **New issue** at the top of **Ready**. The **Project** picker shows where your issue will go. It defaults to the current project and keeps your draft when you select another one. Describe what to fix and select **Send to LavaFlow**. The issue appears on the selected project's board as soon as it's saved, and LavaFlow attempts to start a run. If you select another project, the dashboard opens its board.
+
+If the run could not start, open the card and select **Start run** when that action is available. See [Start a run](#start-a-run) for requirements and limits.
 
 Open a written issue card and select **Prompts** to read the original request and later revisions in order. Use **Add follow-up** to give LavaFlow more context or **Edit prompt** to replace the current request. Open **Run** to follow progress and see which prompt LavaFlow picked up. **Summary** shows the diagnosis and any fix details.
 
-During an active run, LavaFlow picks up the revision at its next checkpoint. If it already opened a pull request it can update, it reviews the change and adds it to that pull request. You still merge the fix yourself. If the run ended without an open pull request, choose **Save and run again** to start a new run on the same issue. If it cannot start, your revision stays saved. See [Start a run](#start-a-run) for requirements and limits.
+During an active run, LavaFlow picks up the revision at its next checkpoint. If it already opened a pull request it can update, it reviews the change and adds it to that pull request. If the run ended without an open pull request, choose **Save and run again** to start a new run on the same issue. If it cannot start, your revision stays saved.
 
 When a Slack report still has its source link, open the card and select **Open Slack thread**.
 
-The API reads the same history with `GET /lavaflow/issue-prompts?project_id=…&issue_id=…`.
-Send the history's `version` as `expected_version` to `POST /lavaflow/issue-prompts` when you add a `follow_up` or `replace` the request.
-When retrying an explicit restart through `POST /lavaflow/runs`, supply the previous run as `after_run_id`. Volcano returns a run that already followed it, so retrying the request keeps one successor.
-
-
 Choose **Load older issues** in **Done** to see earlier outcomes.
 Use the **Runs** tab to see individual runs.
+
+## Revise a written issue with the API
+
+Read prompt history with a user token that can read the project or a
+[project access token](../authentication/security/project-access-tokens.md). Set `PROJECT_ID` and
+`ISSUE_ID` to the project and written issue UUIDs.
+
+```bash
+curl "https://api.volcano.dev/lavaflow/issue-prompts?project_id=$PROJECT_ID&issue_id=$ISSUE_ID" \
+  -H "Authorization: Bearer $VOLCANO_TOKEN"
+```
+
+The API returns `200` with the latest `version` and a `data` array of prompts
+in order from oldest to newest. An entry includes its version, mode,
+description, creation time, and status. It can include the author's name and
+the ID of the run that used it.
+
+To save a revision, sign in as the project owner. From a terminal, use a
+`volcano login` token with a live sign-in or an expiring platform token.
+Project access tokens and non-expiring platform tokens cannot save revisions.
+Set `EXPECTED_VERSION` to the top-level `version` from the history response.
+Use `follow_up` to add context or `replace` to set a new request.
+
+```bash
+curl -X POST "https://api.volcano.dev/lavaflow/issue-prompts" \
+  -H "Authorization: Bearer $VOLCANO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "project_id": "'"$PROJECT_ID"'",
+    "issue_id": "'"$ISSUE_ID"'",
+    "expected_version": '"$EXPECTED_VERSION"',
+    "mode": "follow_up",
+    "description": "Check whether this also happens after navigating between projects."
+  }'
+```
+
+The API returns `201` with the updated history in the same format. Saving a
+revision appends a history entry. To start a separate run, see
+[Start a run](#start-a-run).
+
+| Status | When it happens | What to do |
+| --- | --- | --- |
+| `400` | The description is empty or exceeds 4,000 characters, or the request is invalid | Check the body fields and shorten the description |
+| `403` | The credential cannot save a revision (`person_required`), or LavaFlow is unavailable to the project | Sign in as the owner and check the project's LavaFlow access |
+| `404` | The project has no written issue with that ID | Check the project and issue IDs |
+| `409` | The prompt changed since you read it (`prompt_version_conflict`) | Load the history again, review the changes, and submit against its latest version |
+| `409` | The issue is closed (`issue_closed`) | Reopen the issue before saving a revision |
 
 ## Follow runs
 
