@@ -1347,11 +1347,13 @@ Check **Blocked** for issues that need a decision or whose run did not finish su
 With LavaFlow on, the project owner can choose **New issue** at the top of
 **Ready**. The project picker beside **Send to LavaFlow** shows where the issue
 will go. It starts on the current project and keeps your draft when you choose
-another one. The dashboard opens the destination board when the issue is saved.
+another one. Sending opens the issue's conversation in that project with your
+message at the top.
 
 Open a written issue card to read its conversation. The original request,
 follow-ups, and LavaFlow’s recorded activity appear in order. Use the send
-arrow to add a message. You can give LavaFlow more context, ask for a test, or
+arrow or press Enter to add a message. Use Shift+Enter for a new line. You can
+give LavaFlow more context, ask for a test, or
 request a change to the proposed fix. The conversation keeps each message as
 sent.
 
