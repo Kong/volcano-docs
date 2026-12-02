@@ -1054,8 +1054,8 @@ migrations to apply, and no TypeScript function without an entry, with no requir
 frontend source missing. A frontend that `.volcano/source-layout.json` names
 and Volcano can't build is left out while it isn't live, so it doesn't count as
 something to deploy; once it is live, the run fails with `source_invalid`
-instead. A configured frontend that cannot be found fails with `source_invalid`
-before anything deploys.
+instead. A frontend selected with `frontend_name` that cannot be found fails
+with `source_invalid` before anything deploys.
 
 ## Unchanged functions and frontends
 
