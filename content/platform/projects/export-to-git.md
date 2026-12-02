@@ -109,9 +109,12 @@ Keep it in Git: it tells Volcano to deploy every exported frontend instead of
 using the single frontend in Git deploy settings. The Auto deploy and Deploy
 functions switches still apply.
 
-The initial export and every later production-branch push deploy all configured
-resources, including those whose code has not changed. Git takes over source
-ownership only after a deployment covers every exported serving resource.
+The initial export deploys all configured resources, including those whose
+code has not changed, since none of them was deployed from the repository yet.
+Later production-branch pushes leave
+[unchanged](git-deploy.md#unchanged-functions-and-frontends) functions and
+frontends on their current deployments. Git takes over source ownership only
+after a deployment covers every exported serving resource.
 
 Export takes source from each function and frontend's latest successful
 deployment. A resource that has never deployed successfully appears in

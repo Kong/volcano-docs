@@ -140,8 +140,22 @@ and writes `.volcano/source-layout.json` with its name and app root. When that
 file is present, every listed frontend deploys on each production-branch push.
 The single frontend selection applies to repositories without that file.
 Functions continue to deploy from `volcano/functions/` when Deploy functions is
-on. These pushes deploy all configured resources; they do not filter by changed
-paths.
+on. Each listed frontend is compared on its own: a push leaves one that is
+[unchanged](#unchanged-functions-and-frontends) on its current deployment.
+
+A listed frontend that Volcano can tell the
+[frontend build](../frontends/deploy.md) would refuse, by the checks
+[import preflight](import-from-github.md#what-preflight-finds) reports, is
+handled by whether it is live:
+
+- **Not live yet**, such as a frontend newly added to the file or one whose
+  first deployment failed: the push leaves it out and deploys the rest. When
+  nothing else deploys, the run is `skipped` with `nothing_to_deploy`, and the
+  message names the frontend and why.
+- **Live**: the push refuses the commit. The run fails with `source_invalid`
+  before migrations or any deploy, and `message` names the frontend and why. The
+  live deployment keeps serving. Fix the frontend, or remove its mapping to stop
+  deploying it, and push again.
 
 ### Choose frontend workspaces
 
@@ -161,9 +175,11 @@ To move an exported frontend, move its files and update
 `workspace` is relative to the configured project root. `app_root` is relative
 to that workspace. Volcano packages the entire workspace, including shared
 packages and dependency manifests, subject to the normal source exclusions.
-Both paths must be clean relative paths contained within their parent. A
-missing workspace, or an app root the frontend is not detected at, fails
-deployment.
+Both paths must be clean relative paths contained within their parent, or the
+run fails. A missing workspace, or an app root with no app there, makes the
+frontend one Volcano can't build: the run leaves it out while it isn't live and
+fails with `source_invalid` once it is, as described in [Exported projects with
+multiple frontends](#exported-projects-with-multiple-frontends).
 
 Omitting `workspace` keeps `frontends/<name>`. An explicit `"workspace": ""`
 selects the project root. For a shared monorepo, give both frontends an empty
@@ -542,9 +558,10 @@ curl -X PUT "https://api.volcano.dev/projects/$PROJECT_ID/git-deploy-settings" \
 | `frontend_name`       | Legacy frontend to deploy. In Git mode, explicitly send an empty string to stop deploying it; omission cannot clear an existing selection. In platform mode, omit or empty to deploy no frontend. The frontend does not have to exist yet — it is created on the first deploy.                                  |
 | `frontend_app_root`   | App root the frontend builds from, relative to `root_directory`. Requires `frontend_name`; omit for the build root itself.                                                                                                                                                                                      |
 | `apply_migrations`    | Apply the commit's pending migrations before anything deploys. Off until you turn it on. Omitting it keeps the saved value. See [Apply migrations on push](#apply-migrations-on-push).                                                                                                                          |
+| `skip_unchanged`      | Leave a function or frontend on its current deployment when the push would deploy the same code the same way. On until you turn it off. Omitting it keeps the saved value. See [Unchanged functions and frontends](#unchanged-functions-and-frontends).                                                         |
 
-This is a full replace, except `apply_migrations`: send every other field you
-want to keep.
+This is a full replace, except `apply_migrations` and `skip_unchanged`: send
+every other field you want to keep.
 
 ## 5. Push
 
@@ -554,7 +571,10 @@ git push origin main
 
 Volcano receives the webhook, records a deployment run for the commit, downloads
 that exact commit, applies its migrations when `apply_migrations` is on, builds
-one archive per function plus one for the frontend, and dispatches the deploys. Functions and the frontend deploy concurrently;
+one archive per function plus one for the frontend, and dispatches the deploys.
+A function or frontend whose archive is
+[unchanged](#unchanged-functions-and-frontends) since its live deployment stays
+on it. Functions and the frontend deploy concurrently;
 traffic stays on the live version until each new deployment is ready.
 
 Watch the result through the project's deployment feed:
@@ -583,6 +603,7 @@ curl "https://api.volcano.dev/projects/$PROJECT_ID/git-deployment-runs?limit=10"
       "branch": "main",
       "commit_sha": "4f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39",
       "apply_migrations": true,
+      "skip_unchanged": true,
       "migration_runs": [
         {
           "id": "7f3a1c2e-5d4b-4a91-8c6f-2b1e9d0a4c73",
@@ -608,14 +629,14 @@ response's `next_cursor`. Get one run at
 `GET /projects/{id}/git-deployment-runs/{runId}`. Project access tokens can read
 runs, including read-only ones.
 
-| `status`     | Meaning                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------ |
-| `pending`    | Waiting for a worker, or for the project's previous run to finish                          |
-| `running`    | Applying migrations or deploying                                                           |
-| `succeeded`  | Every deployment the run dispatched succeeded, or the commit only had migrations to apply  |
-| `failed`     | Stopped; `error` says why                                                                  |
-| `superseded` | A newer push replaced the run before it started                                            |
-| `skipped`    | Nothing to deploy; `error` says why, such as `nothing_to_deploy` or `auto_deploy_disabled` |
+| `status`     | Meaning                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `pending`    | Waiting for a worker, or for the project's previous run to finish                                                       |
+| `running`    | Applying migrations or deploying                                                                                        |
+| `succeeded`  | Every deployment the run dispatched succeeded, every resource was unchanged, or the commit only had migrations to apply |
+| `failed`     | Stopped; `error` says why                                                                                               |
+| `superseded` | A newer push replaced the run before it started                                                                         |
+| `skipped`    | Nothing to deploy; `error` says why, such as `nothing_to_deploy` or `auto_deploy_disabled`                              |
 
 Other runs have no `error`. A failed run's `error.code` is one of the
 following. The four migration codes stop the push before anything deploys.
@@ -637,6 +658,62 @@ following. The four migration codes stop the push before anything deploys.
 | `project_deleting`         | The project is being deleted, so nothing new from the push deployed. What an earlier attempt deployed or migrated stays until the deletion removes it.                                                                                                                                                                                                                                                                         |
 
 A Vercel project import that fails reports its deployment run's code as its own `error_code`.
+
+### Deploy without pushing
+
+Start a run of the production branch's latest commit without pushing, such as
+right after connecting a repository that already has commits, or to deploy
+again what is already there:
+
+```bash
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/git-deployment-runs" \
+  -H "Authorization: Bearer $VOLCANO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"force": true}'
+```
+
+The response is `202` with the run, in the same shape the list above returns,
+and you follow it the same way. Volcano reads the branch's latest commit
+through the project owner's GitHub connection and queues it exactly as a push
+of that commit would: under the same deploy settings, superseding a queued
+older run. Unlike a push, it deploys even while `auto_deploy_enabled` is off.
+
+The body is optional. `force` defaults to `false`; `true` deploys every
+configured function and frontend, even those a push would leave on their
+current deployment because they are unchanged, and the run reports
+`skip_unchanged: false`.
+
+The request is safe to retry. While a run for the same commit is queued or
+running, it queues nothing and returns that run. A run of the same commit
+that already ended does not block a new one, which is how you deploy a
+commit again. A request with `force: true` is refused with
+`git_deployment_run_in_progress` instead when the queued or running run leaves
+unchanged resources alone; retry once that run ends.
+
+Use your account token or a project access token that is not read-only; a
+read-only token gets `403`.
+
+Each request reads the branch through the project owner's GitHub token, so it
+counts against the same hourly budget as
+[checking that the owner can push](#check-that-the-owner-can-push): 120 requests
+per project and 600 per owner across their projects. Over it, the request is
+refused with `429` before GitHub is asked.
+
+Refusals carry a `code`:
+
+| Status | `code`                           | Cause                                                                                                                                   |
+| ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | `feature_unavailable`            | This Volcano environment does not deploy from Git                                                                                       |
+| `403`  | `git_repository_access_lost`     | The project owner's GitHub connection or the Volcano GitHub App no longer reaches the repository. Grant access again, then retry        |
+| `404`  | `git_connection_not_found`       | The project has no repository connected. A `404` without a `code` means the project was not found                                       |
+| `409`  | `git_reconnect_required`         | The project owner's GitHub connection is missing or expired. The owner reconnects GitHub, then retries                                  |
+| `409`  | `git_deployment_run_in_progress` | A forced request met a queued or running run of the same commit that leaves unchanged resources alone. Retry once it ends               |
+| `409`  | `git_connection_changed`         | The repository connection changed while the run was being queued. Retry                                                                 |
+| `422`  | `git_branch_not_found`           | The production branch does not exist in the repository, or the repository has no commits                                                |
+| `429`  | `git_rate_limited`               | The hourly budget of GitHub reads with the project owner's token is used up, or GitHub rate limited the read. Retry after `Retry-After` |
+| `503`  |                                  | Volcano could not check that budget, so it did not ask GitHub. Retry after `Retry-After`                                                |
+
+From the CLI, run [`volcano git deploy`](/cli/git#deploying-without-a-push).
 
 ## What a push deploys
 
@@ -782,7 +859,8 @@ volcano git migrations on
 It asks you to confirm; `--yes` skips the prompt, for CI and agents.
 `volcano git migrations off` turns it off, and `volcano git status` shows it.
 
-Over the API, the settings `PUT` is a full replace, except `apply_migrations`. In platform
+Over the API, the settings `PUT` is a full replace, except `apply_migrations` and
+`skip_unchanged`. In platform
 mode, omitting `frontend_name` clears it. In Git mode, stopping the selected
 legacy frontend requires an explicit `"frontend_name": ""`; omission is refused.
 Read the saved settings first:
@@ -949,11 +1027,14 @@ from the current connection.
 commit while a run for the same connection is still pending or running, does not
 create a second deployment. Changing the connection allows a fresh run of that
 commit. Pushing that commit again after the earlier run reached a terminal
-state does deploy again, so you can retry a failed deploy by re-pushing.
+state starts a new run, which deploys whatever is not already live from it,
+so you can retry a failed deploy by re-pushing. Resources the earlier run did
+deploy stay [unchanged](#unchanged-functions-and-frontends).
 
-**Every configured resource redeploys on every push.** There is no per-file
-change detection yet: a commit that touches only the frontend still redeploys
-the functions, and vice versa.
+**Unchanged functions and frontends stay on their current deployment.** A
+push redeploys only the functions and frontends whose content or deploy
+settings changed. See
+[Unchanged functions and frontends](#unchanged-functions-and-frontends).
 
 **A frontend served by a promoted [preview](../frontends/previews.md) is not
 deployed.** The push fails the frontend's deployment with an error that says to
@@ -970,8 +1051,108 @@ same way, with code `project_deleting`.
 off, the project was disconnected or its binding changed before execution, the
 project was deleted, or the commit contains no deployable resource, no
 migrations to apply, and no TypeScript function without an entry, with no required
-frontend source missing. A configured frontend that cannot be found fails with
-`source_invalid` before anything deploys.
+frontend source missing. A frontend that `.volcano/source-layout.json` names
+and Volcano can't build is left out while it isn't live, so it doesn't count as
+something to deploy; once it is live, the run fails with `source_invalid`
+instead. A frontend selected with `frontend_name` that cannot be found fails
+with `source_invalid` before anything deploys.
+
+## Unchanged functions and frontends
+
+A push leaves a function or frontend on its current deployment when it would
+deploy exactly what that deployment already runs, the same way. A commit that
+changes only the frontend does not rebuild your functions, and a commit that
+changes one function does not redeploy the others. Volcano decides from the
+content of what it would deploy, not from the paths the commit touched, so a
+force push, a squash, or a missed webhook cannot make it skip a change.
+
+When in doubt, Volcano deploys. Anything it cannot read or compare, and any
+error while comparing, deploys the resource as before.
+
+### What counts as changed
+
+**A function** is compared by a digest of the archive the push would upload:
+the function's own files, every shared file or directory whose name starts with
+`_` under `volcano/` and `volcano/functions/`, and the dependency manifests it
+installs from. The function stays only when all of these hold:
+
+- its live deployment succeeded, has nothing pending, and was built by a push
+  or a verified commit from the repository connected now;
+- that deployment was built from a byte-identical archive, by the same version
+  of Volcano's function build;
+- the runtime, handler, kind, memory, timeout, disk, regions, and variable
+  scope are the same as the push would set;
+- no project variable was created, changed, or deleted since that deployment,
+  and the function's variable scope did not change;
+- no promoted [preview](../frontends/previews.md) serves it.
+
+**A frontend** is compared by a digest of every file its archive holds: the
+whole build workspace except `node_modules`, `vendor`, `.git`, and `.volcano`.
+It stays only when its live deployment compiled its own source from a push or a
+verified commit of the repository connected now, with the same files, app root,
+framework, build, build variable values, sizing, and regions, and no promoted
+preview serves it.
+
+Sandboxes deploy on every push, as before. Migrations already apply once per
+file: a push applies only the files the database's history does not record.
+
+### What redeploys everything
+
+Expect a push to redeploy resources whose own code did not change when:
+
+- **shared code changes.** Every function's archive holds the `_`-prefixed
+  shared files, so changing one redeploys every function;
+- **a frontend builds from the project root.** Its archive holds `volcano/`,
+  so a push that changes only functions or migrations rebuilds it too;
+- **a variable changes.** After any project variable is created, changed, or
+  deleted, every function redeploys on the next push. A frontend rebuilds when
+  the values of the variables its build reads changed;
+- **a resource was deployed some other way since the last push.** A direct
+  deploy, a redeploy, or a rollback leaves a deployment the next push does not
+  recognize, so the push puts the repository's code back;
+- **Volcano changes how it builds.** A change to the function or frontend build,
+  or to the SDK a durable function's build installs, redeploys each resource
+  once;
+- **it is the first push after you connect a repository**, or after Volcano
+  began recording what it compares. A resource a template installed, or one
+  built before the project connected to its current repository, deploys once
+  and is compared from then on.
+
+### Check what a push left alone
+
+A function or frontend left alone gets no new deployment: the
+[deployment feed](../guides/deployment-source.md) shows nothing new for it, and
+its current deployment keeps serving. The run records it as unchanged and
+counts it as a success, so a push that changes nothing ends `succeeded`. The
+run's `skip_unchanged` says whether it asked to leave unchanged resources
+alone; the run API does not list them per resource.
+
+### Turn it off
+
+`skip_unchanged` is on for every project. Turn it off to deploy every function
+and frontend on every push. The settings `PUT` is a full replace, so read the
+saved settings first and send them back with `skip_unchanged` off; omitting
+`frontend_name` in platform mode stops deploying the frontend. With the
+settings from step 4:
+
+```bash
+curl -X PUT "https://api.volcano.dev/projects/$PROJECT_ID/git-deploy-settings" \
+  -H "Authorization: Bearer $VOLCANO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "auto_deploy_enabled": true,
+    "deploy_functions": true,
+    "frontend_name": "web",
+    "frontend_app_root": "web",
+    "skip_unchanged": false
+  }'
+```
+
+A run snapshots the setting when the push arrives.
+
+Skipping takes effect only where the `git_deploy.skip_unchanged` capability is
+available. Check [`GET /capabilities`](../api-reference/overview.md#capabilities); elsewhere every push deploys every function
+and frontend, and the setting still reads and saves.
 
 ## Deploying directly while connected
 
@@ -982,7 +1163,8 @@ deploy, and those deploys take effect immediately.
 They are not durable, though, and the two ways they can go are opposite:
 
 - **A resource that also exists in the repository is reverted by the next
-  push.** The push redeploys it from the commit, discarding what you uploaded.
+  push.** The push redeploys it from the commit, discarding what you uploaded,
+  even when the commit did not change it.
   Nothing warns you at upload time, and the revert looks like an ordinary
   deployment.
 - **A resource that does not exist in the repository survives.** Pushes never
@@ -1005,6 +1187,50 @@ curl -H "Authorization: Bearer $VOLCANO_TOKEN" \
 ```
 
 A `git` entry after your direct deploy is the revert.
+
+## See deployments on GitHub
+
+Volcano records each deployment run on GitHub as a deployment of the run's
+commit, so the repository's Environments panel and the commit page show what
+deployed. The environment is `Production`, or `Production – <project name>`
+when other Volcano projects deploy from the same repository, so each project
+keeps its own history. GitHub shows these statuses:
+
+| Status | When |
+| --- | --- |
+| `in_progress` | The run started deploying. Description `Deploying` |
+| `success` | The run succeeded. The description counts what deployed and what stayed unchanged, such as `Deployed 2, unchanged 1` |
+| `failure` | The run failed because of the commit or the project, such as `source_invalid` or `child_deploy_failed`. The description is `Failed:` and a fixed text for the run's error code |
+| `error` | The run failed on Volcano's side (`deploy_failed` or `max_attempts_exhausted`). Pushing again may succeed |
+| `inactive` | The run started, then had nothing to deploy: `Nothing deployed: no deployable resources for the commit` |
+
+Anyone who can read the repository sees these descriptions, so they never
+carry the run's own message. A failure because of the owner's account or the
+project's deletion reads only `Failed: nothing from this push deployed`. A
+fixed text longer than GitHub's 140 characters keeps its first clause. For the
+detail, follow the status's log link, or read the
+[deployment run](#check-deployment-runs).
+
+Only a run that starts deploying creates a GitHub deployment. A run refused
+before then creates none: auto-deploy is off, a newer push superseded it, the
+owner's account can't deploy, or the project is being deleted.
+
+Each status links back to Volcano. The deployment's log link opens the
+project's Git settings in the dashboard. On `success`, the environment URL is
+the default URL of the project's first serving frontend, by name; a custom
+domain is not used, and a project without a frontend has no environment URL.
+
+This needs the Volcano GitHub App's **Deployments** permission (read and
+write) on the installation that reaches the repository. If the installation
+has not granted it, for example because it was installed before the App asked
+for it, Volcano records nothing on GitHub and does not tell you; approve the
+App's updated permissions in the installation's settings on GitHub to turn it
+on.
+
+Recording on GitHub never affects the run. Volcano sends each status once, in
+the background: a status GitHub refuses or that fails is not retried, and it
+never delays, retries, or fails the deployment. A GitHub status can therefore
+be missing or stale; the run's own `status` is the record to trust.
 
 ## Make Git the only source of truth
 
@@ -1105,7 +1331,9 @@ nearest `package.json` above it must build it with `next build <dir>`. A
 configured frontend that is not found fails the run with `source_invalid`
 before migrations, configuration updates, or resource deployments start.
 Correct the paths and push again. With `.volcano/source-layout.json`, each
-frontend uses its declared workspace and app root instead.
+frontend uses its declared workspace and app root instead. A listed frontend
+Volcano can't build is left out, or refuses the push when it is live; see
+[Exported projects with multiple frontends](#exported-projects-with-multiple-frontends).
 
 **Signed-in users or anon keys get `404` from a function you deployed.** New
 functions are `private`, which admits only service keys and schedulers and
@@ -1121,6 +1349,8 @@ keep getting not-found for that long after you widen the level. See
 
 ## Related
 
+- [Import a GitHub repository](import-from-github.md) — create a new project
+  from an existing repository and queue its first deployment
 - [Configuration manifest](configuration.md) — the declarative
   `volcano-config.yaml` reference
 - [Creating functions](../functions/creating-functions.md) — the same

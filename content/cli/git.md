@@ -31,6 +31,8 @@ into an empty repository; Volcano pushes that first commit itself.
 - `production-branch`, `auto-deploy`, `functions`, `migrations` and `frontend` each change
   one thing about what a push deploys, and also work with a project access
   token.
+- `deploy` deploys the production branch's latest commit as a push would,
+  without pushing. It works with a project access token that is not read-only.
 - What a push actually deploys is governed by the project's Git deploy settings,
   reported after a successful connect and listed by `volcano git status`. When
   a push deploys nothing, or no frontend, the report ends with the command that
@@ -49,6 +51,7 @@ into an empty repository; Volcano pushes that first commit itself.
 | Choose whether functions deploy | `volcano git functions on\|off` |
 | Choose whether a push applies database migrations | `volcano git migrations on\|off [--yes]` |
 | Choose the frontend a push deploys | `volcano git frontend <name> [--root <path>]` |
+| Deploy the production branch's latest commit now | `volcano git deploy [--force] [--no-wait] [--json]` |
 | Export the project's source to an empty repository | `volcano git export [--branch <branch>]` |
 | Cancel an incomplete export | `volcano git export cancel` |
 | Disconnect | `volcano git disconnect` |
@@ -340,6 +343,59 @@ The project needs a connected repository first, so on a project with nothing
 connected the command says so and exits non-zero. The same goes for
 `production-branch`, `auto-deploy` and `functions`.
 
+## Deploying without a push
+
+```bash
+volcano git deploy              # deploy the production branch's latest commit
+volcano git deploy --force      # redeploy every function and frontend, changed or not
+volcano git deploy --no-wait --json
+```
+
+`deploy` starts a deployment run of the latest commit on the production branch,
+as a push to it would, under the same deploy settings, except that it deploys
+even while auto-deploy is off. Use it after connecting a repository that
+already has commits, or to deploy again what is already there. A function or
+frontend whose content has not changed since its current deployment stays on
+it, unless the project turned that off; `--force` deploys every configured
+function and frontend anyway.
+
+Running it again while a run of the same commit is queued or running starts
+nothing and follows that run. With `--force`, it refuses instead when that run
+leaves unchanged resources alone: drop `--force` to follow it, or run the
+command again once it ends.
+
+The command waits for the run to end and prints each status it reaches:
+
+```text
+Deploying main at 4f2a9c1: run 3c9e7b1a-4f2d-4e8a-9b6c-1d0e2f3a4b5c
+Note: Functions and frontends that have not changed stay on their current deployment. Pass --force to deploy them all.
+  running
+  succeeded
+✓ Deployment run 3c9e7b1a-4f2d-4e8a-9b6c-1d0e2f3a4b5c succeeded
+```
+
+It exits `0` only when the run succeeded. A run that failed, deployed nothing,
+or was replaced by a newer push exits non-zero with the run's error code and
+message, also with `--no-wait` when the run had already ended. It stops waiting
+after 30 minutes, and the run carries on.
+
+| Flag | Effect |
+|---|---|
+| `--force` | Deploy every configured function and frontend, even if unchanged |
+| `--no-wait` | Return once the run is queued |
+| `--json` | Print only the run, as JSON: as it ended, or as queued with `--no-wait` |
+
+When Volcano refuses the run, the command says why and what to do next: the
+project has no repository connected, the production branch has no commit, the
+Volcano GitHub App or the project owner's GitHub connection can no longer reach
+the repository, the owner's GitHub connection expired, or the project or its
+owner used up the hour's budget of GitHub reads with the owner's token (or
+GitHub rate limited the read). When Volcano says when to try again, the
+command says so too. It works with a project access token that is not read-only, so a
+CI job or an agent can run it. See
+[Deploy without pushing](/platform/projects/git-deploy#deploy-without-pushing)
+for the API and its error codes.
+
 ## Exporting the project's source
 
 A project you deployed from the CLI keeps its source in Volcano. To move it into
@@ -433,4 +489,6 @@ touch GitHub, so it reports that the project has nothing connected instead.
 `migrations` and `frontend` report that the integration is not configured, since no
 repository can be connected there for them to change. `volcano git export`
 reports that source export is not available: local mode serves functions from a
-directory on your machine, so Volcano stores no source to export.
+directory on your machine, so Volcano stores no source to export. `volcano git deploy` reports that this API cannot start a Git deployment
+run, since the local stack deploys nothing from Git unless it runs the Git
+deploy worker.
