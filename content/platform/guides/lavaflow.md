@@ -1275,6 +1275,11 @@ curl -X POST "https://api.volcano.dev/lavaflow/runs" \
   -d '{"project_id": "'"$PROJECT_ID"'", "issue_id": "'"$ISSUE_ID"'"}'
 ```
 
+To explicitly start another run on a written issue, include the previous
+run's ID as `after_run_id` in the same request body. Use the same ID when
+retrying the request. If a run already followed it, Volcano returns that run
+instead of starting another.
+
 The run is queued and answers `202`. It follows the project's settings, as a
 run LavaFlow starts on its own does. [Follow it](#follow-runs) by its `id`:
 
@@ -1339,13 +1344,77 @@ Open **LavaFlow → Board** in your project's dashboard.
 Check **Blocked** for issues that need a decision or whose run did not finish successfully.
 **Done** holds completed diagnoses, merged fixes, resolved issues, and ignored issues.
 
-With LavaFlow on, the project owner can choose the **New issue** card at the top of **Ready**, describe what to fix, and select **Send to LavaFlow**.
-The issue appears in **Ready** as soon as it's saved, and LavaFlow starts a run for it.
-Open the issue card to read the request or see the latest run's details.
-If LavaFlow could not start a run, the project owner can open the card and select **Start run** when that action is available. See [Start a run](#start-a-run) for the requirements and run limits.
+With LavaFlow on, the project owner can choose **New issue** at the top of
+**Ready**. The project picker beside **Send to LavaFlow** shows where the issue
+will go. It starts on the current project and keeps your draft when you choose
+another one. Sending opens the issue's conversation in that project with your
+message at the top.
 
-Choose **Load older issues** in **Done** to see earlier outcomes.
-Use the **Runs** tab to see individual runs.
+Open a written issue card to read its conversation. The original request,
+follow-ups, and LavaFlow’s recorded activity appear in order. Use the send
+arrow or press Enter to add a message. Use Shift+Enter for a new line. You can
+give LavaFlow more context, ask for a test, or
+request a change to the proposed fix. The conversation keeps each message as
+sent.
+
+When LavaFlow has a proposed fix, open **Changes** to read the diff in Volcano.
+Choose **Ask for changes** to return to the conversation and send feedback.
+LavaFlow can update the open pull request after it finishes its initial work.
+If it stopped before opening a pull request, your next message lets it try
+again on the same issue.
+
+After the pull request merges, **Conversation** is read-only. You can still
+read the history and review the diff in **Changes**. Choose **New issue** for
+another task.
+
+When a Slack report still has its source link, open the card and select
+**Open Slack thread**. Choose **Load older issues** in **Done** to see earlier
+outcomes. The **Runs** tab shows individual runs.
+
+## Send a follow-up with the API
+
+Read prompt history with a user token that can read the project or a
+[project access token](../authentication/security/project-access-tokens.md). Set `PROJECT_ID` and
+`ISSUE_ID` to the project and written issue UUIDs.
+
+```bash
+curl "https://api.volcano.dev/lavaflow/issue-prompts?project_id=$PROJECT_ID&issue_id=$ISSUE_ID" \
+  -H "Authorization: Bearer $VOLCANO_TOKEN"
+```
+
+The API returns `200` with the latest `version` and a `data` array of prompts
+in order from oldest to newest. An entry includes its version, mode,
+description, creation time, and status. It can include the author's name and
+the ID of the run that used it.
+
+To send a follow-up, sign in as the project owner. From a terminal, use a
+`volcano login` token with a live sign-in or an expiring platform token.
+Set `EXPECTED_VERSION` to the top-level `version` from the history response.
+
+```bash
+curl -X POST "https://api.volcano.dev/lavaflow/issue-prompts" \
+  -H "Authorization: Bearer $VOLCANO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "project_id": "'"$PROJECT_ID"'",
+    "issue_id": "'"$ISSUE_ID"'",
+    "expected_version": '"$EXPECTED_VERSION"',
+    "mode": "follow_up",
+    "description": "Check whether this also happens after navigating between projects."
+  }'
+```
+
+The API returns `201` with the updated history. LavaFlow picks up the message
+while working, updates its open pull request, or starts another run on the issue.
+
+| Status | When it happens | What to do |
+| --- | --- | --- |
+| `400` | The description is empty or exceeds 4,000 characters, or the request is invalid | Check the body fields and shorten the description |
+| `403` | The credential cannot send a follow-up (`person_required`), or LavaFlow is unavailable to the project | Sign in as the owner and check the project's LavaFlow access |
+| `404` | The project has no written issue with that ID | Check the project and issue IDs |
+| `409` | New messages arrived (`prompt_version_conflict`) | Read the history and send using its latest version |
+| `409` | The issue is closed (`issue_closed`) | Open a new issue for the next task |
+| `429` | LavaFlow has reached a run limit | Check the `Retry-After` header |
 
 ## Follow runs
 
