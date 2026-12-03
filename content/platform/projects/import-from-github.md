@@ -153,10 +153,10 @@ repository:
   compiles. In a repository without a `volcano/` directory, an `api/`
   directory at the root directory that holds functions written for Vercel
   (`.js`, `.mjs`, `.ts`, `.tsx` or `.py` files) is listed as one unsupported
-  item, `api`, never deployed. A Vercel function takes a request and a
-  response, while a [Volcano function](../functions/overview.md) receives an
-  event and returns a status code and body, so rewrite each one under
-  `volcano/functions` to deploy it.
+  item, `api`, never deployed. To deploy them, move each one under
+  `volcano/functions` and set `invocation_mode: http` for it: a function in
+  HTTP mode runs a Vercel request handler unchanged (see
+  [Export a request handler](../functions/invoking-functions.md#export-a-request-handler)).
 - **Frontends:** without `.volcano/source-layout.json`, the app at the root
   directory, or at `app_root` below it, is the one frontend, named after the
   project (or `web` when the project name isn't a valid frontend name). With a
