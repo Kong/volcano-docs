@@ -513,8 +513,48 @@ module.exports = app;
 
 A function like this gets the request's full path, so the app's routes match
 the paths callers use. Writes stream as the function makes them. A function
-that throws before it answers gets a `500`. Python request handlers, and a
-module that only calls `app.listen()`, are not supported yet.
+that throws before it answers gets a `500`. A module that only calls
+`app.listen()` is not supported yet.
+
+A Python function in HTTP mode can define a WSGI or ASGI app instead of
+`handler(event, context)`, named `app` or `application`, as a Vercel function
+does:
+
+```python
+# main.py
+from flask import Flask, request
+
+app = Flask(__name__)
+
+
+@app.get("/hello")
+def hello():
+    return {"hello": request.args.get("name", "world")}
+```
+
+```python
+# main.py
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/hello")
+def hello(name: str = "world"):
+    return {"hello": name}
+```
+
+A `BaseHTTPRequestHandler` subclass named `handler` works too, served one
+request at a time with its `do_GET`, `do_POST` and other methods. A method the
+class does not define answers `501`.
+
+- A `handler` function keeps the
+  [HTTP mode request event](#http-mode-request-event), even beside an `app`.
+- An ASGI app's `lifespan` startup runs once, before the first request.
+- Python responses are sent whole when the app finishes, so a FastAPI
+  `StreamingResponse` or server-sent events arrive at the end. The response is
+  limited to 6 MiB.
+- Add Flask, FastAPI or another framework to `requirements.txt` as usual.
 
 ## Stream a response
 
