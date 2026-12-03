@@ -1352,13 +1352,11 @@ You can choose **New task** while it runs. Each task has its own conversation.
 Run limits still apply.
 
 Open a written issue card to read its conversation. The original request,
-follow-ups, and LavaFlow’s progress appear as it works. When LavaFlow delegates
-a check, expand **Investigator** or **Verifier** activity to see what that
-specialist checked. Reopen the conversation to catch up after a disconnect. Use the send
-arrow or press Enter to add a message. Use Shift+Enter for a new line. You can
-give LavaFlow more context, ask for a test, or
-request a change to the proposed fix. The conversation keeps each message as
-sent.
+follow-ups, and LavaFlow’s progress appear as it works. You can see when
+LavaFlow reads files, checks build results, and prepares a fix. Reopen the
+conversation to catch up after a disconnect. Use the send arrow or press
+Enter to add a message. Use Shift+Enter for a new line. You can give LavaFlow
+more context, ask for a test, or request a change to the proposed fix.
 
 When LavaFlow has a proposed fix, open **Changes** to read the diff in Volcano.
 Choose **Ask for changes** to return to the conversation and send feedback.
