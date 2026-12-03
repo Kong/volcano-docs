@@ -347,7 +347,8 @@ request, which deploys GitHub's merge commit on no branch. At autonomy
 a person to merge. A fix built on a commit that a
 [push to the repository deployed](#cloud-projects-that-deploy-from-git) has no
 such hold. `frontends deploy --from` keeps the commit of the build it
-publishes. A frontend redeploy reports no commit of its own, and LavaFlow
+publishes, unless a Git deployment run made that build: then the new
+deployment has no commit. A frontend redeploy reports no commit of its own, and LavaFlow
 reads it as the commit of the build that made its artifact.
 
 To send nothing, set:
