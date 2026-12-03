@@ -1347,11 +1347,14 @@ Check **Blocked** for issues that need a decision or whose run did not finish su
 With LavaFlow on, the project owner can choose **New issue** at the top of
 **Ready**. The project picker beside **Send to LavaFlow** shows where the issue
 will go. It starts on the current project and keeps your draft when you choose
-another one. Sending opens the issue's conversation in that project with your
-message at the top.
+another one. **Send to LavaFlow** queues the run and opens its conversation.
+You can choose **New task** while it runs. Each task has its own conversation.
+Run limits still apply.
 
 Open a written issue card to read its conversation. The original request,
-follow-ups, and LavaFlow’s recorded activity appear in order. Use the send
+follow-ups, and LavaFlow’s progress appear as it works. When LavaFlow delegates
+a check, expand **Investigator** or **Verifier** activity to see what that
+specialist checked. Reopen the conversation to catch up after a disconnect. Use the send
 arrow or press Enter to add a message. Use Shift+Enter for a new line. You can
 give LavaFlow more context, ask for a test, or
 request a change to the proposed fix. The conversation keeps each message as
@@ -1381,6 +1384,11 @@ Read prompt history with a user token that can read the project or a
 curl "https://api.volcano.dev/lavaflow/issue-prompts?project_id=$PROJECT_ID&issue_id=$ISSUE_ID" \
   -H "Authorization: Bearer $VOLCANO_TOKEN"
 ```
+
+To read live activity too, add `after_sequence=0`. Each entry in `activity`
+names the actor, action, run, time and sequence. On the next request, pass the
+last sequence you received. While `more_activity` is true, request the next
+page. The same cursor works after a disconnect.
 
 The API returns `200` with the latest `version` and a `data` array of prompts
 in order from oldest to newest. An entry includes its version, mode,
