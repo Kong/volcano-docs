@@ -169,8 +169,9 @@ repository:
   install; it holds more than one Next.js app and no app root picks one; or its
   Next.js version is one the build refuses. Without a source layout it is also
   unsupported when its dependencies can't be installed from the root directory
-  alone, such as a `workspace:*` package of a workspace above it; the reason
-  names the `root_directory` and `app_root` that deploy it. Any other frontend
+  alone, such as a `workspace:*` package of a workspace above it; its
+  `github.unsupported_frontend` finding names the dependency and the
+  `root_directory` and `app_root` that deploy it. Any other frontend
   has `supported: true`, and the build decides. A `package.json` at the root
   directory that names no framework beside functions is their dependency
   manifest and isn't listed.
