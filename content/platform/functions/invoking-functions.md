@@ -479,6 +479,10 @@ export default {
   path. `X-Forwarded-For`, `X-Real-IP`, `X-Forwarded-Host`, and
   `X-Forwarded-Proto` carry Volcano's connection metadata, never values the
   caller sent. The body is limited to 2 MiB, as for any HTTP-mode function.
+- **Caller identity.** In `http_auth_mode: volcano`, Volcano checks the
+  caller's credential, but the handler is not told who called: there is no
+  `__volcano_auth` for it to read. To know the user, use `http_auth_mode: none`
+  and verify the `Authorization` header in the handler.
 - **The response** streams as in [Stream a response](#stream-a-response), with
   no `config` export. Binary bodies and each `Set-Cookie` pass through as sent.
 - **TypeScript** works the same way: export `GET` from `index.ts`.
