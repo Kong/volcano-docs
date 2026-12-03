@@ -424,6 +424,66 @@ If your function throws an error:
 }
 ```
 
+## Export a request handler
+
+A Node.js function in HTTP mode can export Web-standard request handlers
+instead of `handler(event)`: a function for each HTTP method, or an object with
+a `fetch` method. Each one receives a
+[`Request`](https://developer.mozilla.org/docs/Web/API/Request) and returns a
+[`Response`](https://developer.mozilla.org/docs/Web/API/Response). A handler
+written this way for Vercel runs unchanged.
+
+```javascript
+// index.mjs
+export async function GET(request) {
+  const name = new URL(request.url).searchParams.get('name') ?? 'world';
+  return Response.json({ hello: name });
+}
+
+export async function POST(request) {
+  const body = await request.json();
+  return Response.json({ received: body }, { status: 201 });
+}
+```
+
+```bash
+curl "$INVOKE_URL/hello?name=Ada"
+```
+
+```json
+{ "hello": "Ada" }
+```
+
+A `fetch` method serves every method, which is what Hono and other
+Web-standard frameworks export:
+
+```javascript
+// index.mjs
+export default {
+  async fetch(request) {
+    return new Response(`${request.method} ${new URL(request.url).pathname}`);
+  },
+};
+```
+
+- **`handler` wins.** A module that exports `handler` gets the
+  [HTTP mode request event](#http-mode-request-event), even if it also exports
+  `GET` or `fetch`.
+- **HTTP mode only.** The function must use `invocation_mode: http`; see
+  [Choose an invocation mode](#choose-an-invocation-mode). An RPC call fails
+  with an error that names the setting.
+- **Methods.** A method the module does not export answers `405`. `HEAD` does
+  not fall back to `GET`. `OPTIONS` is answered by Volcano's CORS preflight and
+  never reaches the function.
+- **The request.** `request.url` has the caller's scheme and host and the full
+  path. `X-Forwarded-For`, `X-Real-IP`, `X-Forwarded-Host`, and
+  `X-Forwarded-Proto` carry Volcano's connection metadata, never values the
+  caller sent. The body is limited to 2 MiB, as for any HTTP-mode function.
+- **The response** streams as in [Stream a response](#stream-a-response), with
+  no `config` export. Binary bodies and each `Set-Cookie` pass through as sent.
+- **TypeScript** works the same way: export `GET` from `index.ts`.
+- **Not yet supported:** `(req, res)` handlers, Express apps, and Python.
+
 ## Stream a response
 
 An HTTP-mode Node.js function can send its response while it is still
@@ -552,7 +612,7 @@ Function route.
 - **`HEAD`.** The function runs, and Volcano drops the body.
 - **Opt-in.** Returning a stream without the `config` export fails the
   invocation with a `500`, and the function's logs show an error that names
-  the export. A callback-style handler, `(event, context, callback)`, cannot
+  the export. A [request handler](#export-a-request-handler) needs no opt-in. A callback-style handler, `(event, context, callback)`, cannot
   opt in.
 - **Python and Ruby.** These runtimes return the whole response at once.
   Volcano sends it when the function returns.
