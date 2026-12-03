@@ -482,7 +482,35 @@ export default {
 - **The response** streams as in [Stream a response](#stream-a-response), with
   no `config` export. Binary bodies and each `Set-Cookie` pass through as sent.
 - **TypeScript** works the same way: export `GET` from `index.ts`.
-- **Not yet supported:** `(req, res)` handlers, Express apps, and Python.
+
+A Node.js `(req, res)` function works too, as a Vercel function does, with
+Vercel's `req.query`, `req.cookies`, `req.body` and `res.status`, `res.json`,
+`res.send` and `res.redirect`:
+
+```javascript
+// index.js
+module.exports = (req, res) => {
+  res.status(200).json({ hello: req.query.name ?? 'world' });
+};
+```
+
+So does an Express app exported as the module, which keeps its own request and
+response API:
+
+```javascript
+// index.js
+const express = require('express');
+
+const app = express();
+app.get('/hello', (req, res) => res.json({ hello: req.query.name ?? 'world' }));
+
+module.exports = app;
+```
+
+A function like this gets the request's full path, so the app's routes match
+the paths callers use. Writes stream as the function makes them. A function
+that throws before it answers gets a `500`. Python request handlers, and a
+module that only calls `app.listen()`, are not supported yet.
 
 ## Stream a response
 
