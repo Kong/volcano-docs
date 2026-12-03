@@ -150,7 +150,13 @@ repository:
   [layout rules](git-deploy.md#repository-layout) as a push. A `functions/`
   directory at the root directory is listed as unsupported, never deployed.
   So is a function directory holding TypeScript but no entry the build
-  compiles.
+  compiles. In a repository without a `volcano/` directory, an `api/`
+  directory at the root directory that holds functions written for Vercel
+  (`.js`, `.mjs`, `.ts`, `.tsx` or `.py` files) is listed as one unsupported
+  item, `api`, never deployed. A Vercel function takes a request and a
+  response, while a [Volcano function](../functions/overview.md) receives an
+  event and returns a status code and body, so rewrite each one under
+  `volcano/functions` to deploy it.
 - **Frontends:** without `.volcano/source-layout.json`, the app at the root
   directory, or at `app_root` below it, is the one frontend, named after the
   project (or `web` when the project name isn't a valid frontend name). With a
