@@ -488,6 +488,8 @@ export default {
   and verify the `Authorization` header in the handler.
 - **The response** streams as in [Stream a response](#stream-a-response), with
   no `config` export. Binary bodies and each `Set-Cookie` pass through as sent.
+- **Errors.** A handler that throws, or returns something other than a
+  `Response`, answers `500` with no body. The error is in the function's logs.
 - **TypeScript** works the same way: export `GET` from `index.ts`.
 
 A Node.js `(req, res)` function works too, as a Vercel function does, with
@@ -516,10 +518,13 @@ module.exports = app;
 
 A function like this gets the request's full path, so the app's routes match
 the paths callers use. Writes stream as the function makes them. A function
-that throws before it answers gets a `500`. A module that only calls
-`app.listen()` is not supported yet. Read the request body from `req.body` or
-with `req.on('data')`: as on Vercel, `for await (const chunk of req)` reads
-nothing when the request has a `Content-Type`.
+that throws before it answers gets a `500`. So does a default export that
+returns `{ statusCode, body }` or a `Response` instead of answering through
+`res`; the function's logs say which export to use instead. A module that only
+calls `app.listen()` is not supported yet. Read the request body from
+`req.body` or with `req.on('data')`: as on Vercel,
+`for await (const chunk of req)` reads nothing when the request has a
+`Content-Type`.
 
 ### Path parameters
 
@@ -564,7 +569,11 @@ class does not define answers `501`.
 
 - A `handler` function keeps the
   [HTTP mode request event](#http-mode-request-event), even beside an `app`.
-- An ASGI app's `lifespan` startup runs once, before the first request.
+- An ASGI app's `lifespan` startup runs once, before the first request. If it
+  fails, every request that instance serves answers `500`.
+- An app that raises answers `500` with no body, and the exception is in the
+  function's logs with its type and stack. A response the app finished before
+  it raised, such as Starlette's own error page, is sent instead.
 - Python responses are sent whole when the app finishes, so a FastAPI
   `StreamingResponse` or server-sent events arrive at the end. The response is
   limited to 6 MiB.
