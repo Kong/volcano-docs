@@ -5,9 +5,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { PostHogProvider } from "@/components/posthog-provider";
 import { SearchDialog } from "@/components/search-dialog";
-import { absoluteUrl } from "@/lib/agent-docs";
 import { agentMetaTags, agentSearchFields } from "@/lib/agent-search.mjs";
-import { siteUrl } from "@/lib/site-url";
+import { absoluteUrl, siteUrl } from "@/lib/site-url";
 
 // Design system fonts: Inter for body copy, Space Mono for headings/logo.
 const inter = Inter({

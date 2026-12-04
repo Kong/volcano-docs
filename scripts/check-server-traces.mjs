@@ -10,7 +10,8 @@ import path from "node:path";
 const required = {
   "app/docs/opengraph-image/route.js": ["public/docs/design/logo-mark.svg"],
   "app/docs/twitter-image/route.js": ["public/docs/design/logo-mark.svg"],
-  // The agent search indexes each page's markdown, read from content/.
+  // The agent search indexes each page's markdown, read from content/, when
+  // the published index cannot be loaded.
   "app/.well-known/search/route.js": ["content/cli/docs-search.md", "content/platform/index.md"],
 };
 

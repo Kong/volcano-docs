@@ -1,6 +1,7 @@
 import { createMDX } from "fumadocs-mdx/next";
 import type { NextConfig } from "next";
 
+import { agentSearchIndexId } from "./src/lib/agent-search-index-id.mjs";
 import { markdownRewrite } from "./src/lib/markdown-rewrite.mjs";
 import { DOCS_SECTIONS } from "./src/lib/site-routes.mjs";
 
@@ -15,6 +16,9 @@ const docsSections = DOCS_SECTIONS.join("|");
 const socialCardFiles = ["./public/docs/design/logo-mark.svg"];
 
 const config: NextConfig = {
+  // Names the agent search index this build publishes; the search route loads
+  // only that one (see src/lib/agent-search-index-id.mjs).
+  env: { AGENT_SEARCH_INDEX_ID: agentSearchIndexId() },
   outputFileTracingIncludes: {
     "/docs/opengraph-image": socialCardFiles,
     "/docs/twitter-image": socialCardFiles,
