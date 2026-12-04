@@ -266,7 +266,8 @@ function, then run preflight again.
 | `403` | | The App installation no longer has access to the repository. |
 | `404` | | Your connection can't reach the repository through any installation, or the connection isn't yours. |
 | `409` | | The GitHub connection must be reconnected. |
-| `429` | | GitHub's rate limit, or another preflight or start of yours is still preparing a repository. Retry shortly. |
+| `429` | `provider_rate_limited` | GitHub's rate limit. Retry shortly. |
+| `429` | `import_check_in_progress` | Another preflight or start of yours is still preparing a repository. Retry after `Retry-After`, a few seconds. |
 
 ## Start the import
 
