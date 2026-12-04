@@ -1345,7 +1345,7 @@ Check **Blocked** for issues that need a decision or whose run did not finish su
 **Done** holds completed diagnoses, merged fixes, resolved issues, and ignored issues.
 
 With LavaFlow on, the project owner can choose **New issue** at the top of
-**Ready**. The project picker beside **Send to LavaFlow** shows where the issue
+**Ready**. The project picker in the dialog shows where the issue
 will go. It starts on the current project and keeps your draft when you choose
 another one. Sending opens the issue's conversation in that project with your
 message at the top.
