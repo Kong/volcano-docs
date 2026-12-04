@@ -430,8 +430,9 @@ A Node.js function in HTTP mode can export Web-standard request handlers
 instead of `handler(event)`: a function for each HTTP method, or an object with
 a `fetch` method. Each one receives a
 [`Request`](https://developer.mozilla.org/docs/Web/API/Request) and returns a
-[`Response`](https://developer.mozilla.org/docs/Web/API/Response). A handler
-written this way for Vercel runs unchanged.
+[`Response`](https://developer.mozilla.org/docs/Web/API/Response). Most
+handlers written this way for Vercel run without changes; see
+[Path parameters](#path-parameters) for the exception.
 
 ```javascript
 // index.mjs
@@ -469,6 +470,8 @@ export default {
 - **`handler` wins.** A module that exports `handler` gets the
   [HTTP mode request event](#http-mode-request-event), even if it also exports
   `GET` or `fetch`.
+- **`fetch` wins over method exports.** A module that exports both a `fetch`
+  method and `GET` or another method sends every request to `fetch`.
 - **HTTP mode only.** The function must use `invocation_mode: http`; see
   [Choose an invocation mode](#choose-an-invocation-mode). An RPC call fails
   with an error that names the setting.
@@ -514,7 +517,18 @@ module.exports = app;
 A function like this gets the request's full path, so the app's routes match
 the paths callers use. Writes stream as the function makes them. A function
 that throws before it answers gets a `500`. A module that only calls
-`app.listen()` is not supported yet.
+`app.listen()` is not supported yet. Read the request body from `req.body` or
+with `req.on('data')`: as on Vercel, `for await (const chunk of req)` reads
+nothing when the request has a `Content-Type`.
+
+### Path parameters
+
+Vercel fills `req.query` from a dynamic route file name, so
+`api/users/[id].js` reads `req.query.id`. A Volcano function is a directory,
+not a route file, so nothing fills that parameter. The function gets the
+request's path instead: a call to `$INVOKE_URL/42` arrives with `req.url` (or
+the path of `request.url`) set to `/42`, and the function reads the ID from
+it.
 
 A Python function in HTTP mode can define a WSGI or ASGI app instead of
 `handler(event, context)`, named `app` or `application`, as a Vercel function

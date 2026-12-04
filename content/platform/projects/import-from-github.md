@@ -155,8 +155,11 @@ repository:
   (`.js`, `.mjs`, `.ts`, `.tsx` or `.py` files) is listed as one unsupported
   item, `api`, never deployed. To deploy them, move each one under
   `volcano/functions` and set `invocation_mode: http` for it: a function in
-  HTTP mode runs a Vercel request handler unchanged (see
+  HTTP mode runs most Vercel request handlers without changes (see
   [Export a request handler](../functions/invoking-functions.md#export-a-request-handler)).
+  A dynamic route such as `api/users/[id].js` reads its parameter from the
+  request path instead (see
+  [Path parameters](../functions/invoking-functions.md#path-parameters)).
 - **Frontends:** without `.volcano/source-layout.json`, the app at the root
   directory, or at `app_root` below it, is the one frontend, named after the
   project (or `web` when the project name isn't a valid frontend name). With a
