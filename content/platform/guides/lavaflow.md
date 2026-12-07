@@ -1369,15 +1369,16 @@ another task.
 
 When a Slack report still has its source link, open the card and select
 **Open Slack thread**. **Done** shows finished issues with activity in the last
-seven days. Choose **View history** for older outcomes and archived issues.
-Open pull requests and issues that still need attention stay on the board
-regardless of age. The **Runs** tab shows individual attempts.
+seven days. Open pull requests and issues that still need attention stay on
+the board regardless of age. Open the **Runs** tab for the full run history.
 
-To clear an issue from the shared board, open its card menu and choose
-**Archive from board**. The project owner can archive finished issues and
+To clear an issue from the shared board, hover over its card or focus it with
+the keyboard, then choose **Archive from board**. On touch screens, the archive
+icon is visible on eligible cards. The project owner can archive finished issues and
 issues whose run failed or was canceled or whose pull request closed without
 merging, once no run is active and no pull request is open. Choose **Undo**
-immediately or **Restore** in **Issue history** later. A restored **Done**
+immediately or open **Archived issues** on the **Runs** tab and choose
+**Unarchive** later. An unarchived **Done**
 card returns for seven days. If the issue reopens or a new run starts, it
 returns automatically. The issue, previous runs, and existing links are
 still available.
