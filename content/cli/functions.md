@@ -58,7 +58,7 @@ archive includes.
 
 `index.js`, `index.mjs` and `index.cjs` are the files Node.js loads the handler from, in that order, and each uploads under its own name.
 A directory needs its entry at its top, such as `checkout/index.mjs`, not `checkout/src/index.mjs`.
-`functions deploy` names each directory without an entry in a warning, and doesn't deploy it.
+`functions deploy` warns about each directory without an entry and doesn't deploy it. Directories it never packages, such as `node_modules`, `dist` or a path in `.gitignore`, get no warning.
 
 A `hello/` directory whose entry is `index.mjs` or `index.cjs` deploys instead of a `hello.ts` or `hello.tsx` file.
 `hello.js`, `hello.mjs`, `hello.py` or `hello.rb` beside it still deploys instead of the directory.
