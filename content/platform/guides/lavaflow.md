@@ -1368,8 +1368,19 @@ read the history and review the diff in **Changes**. Choose **New issue** for
 another task.
 
 When a Slack report still has its source link, open the card and select
-**Open Slack thread**. Choose **Load older issues** in **Done** to see earlier
-outcomes. The **Runs** tab shows individual runs.
+**Open Slack thread**. **Done** shows finished issues with activity in the last
+seven days. Choose **View history** for older outcomes and archived issues.
+Open pull requests and issues that still need attention stay on the board
+regardless of age. The **Runs** tab shows individual attempts.
+
+To clear an issue from the shared board, open its card menu and choose
+**Archive from board**. The project owner can archive finished issues and
+issues whose run failed or was canceled or whose pull request closed without
+merging, once no run is active and no pull request is open. Choose **Undo**
+immediately or **Restore** in **Issue history** later. A restored **Done**
+card returns for seven days. If the issue reopens or a new run starts, it
+returns automatically. The issue, previous runs, and existing links are
+still available.
 
 ## Send a follow-up with the API
 
