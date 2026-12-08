@@ -15,7 +15,7 @@ Deploy functions to Volcano. Volcano supports Node.js, Python, and Ruby runtimes
 
 `python3.10` is deprecated: Python 3.10 reached end of life in October 2026. It still deploys, and Volcano will remove it before 2027-08-31. Move functions to a newer Python runtime.
 
-Your code is automatically packaged with a standard filename (`index.js`, `main.py`, or `main.rb`). You only need to specify the function name.
+Your code is automatically packaged with a standard filename (`index.js`, `main.py`, or `main.rb`). A directory function's `index.mjs` or `index.cjs` keeps its name. You only need to specify the function name.
 
 ## Writing functions
 
@@ -250,12 +250,11 @@ The directory name becomes the function name.
 
 Discovery rules:
 
-- The entry is the runtime's handler file at the top of the directory:
-  `index.js`, `main.py` or `main.rb`. A directory with none of them, and no
-  TypeScript index, isn't a function.
+- The entry is a file at the top of the directory: `index.js`, `main.py` or `main.rb`, else `index.mjs`, else `index.cjs`.
+  A directory with none of them, and no TypeScript index, isn't a function, and `volcano functions deploy` warns about it.
 - A TypeScript directory function needs its handler at the top of the
   directory as `index.ts`, `index.mts`, `index.cts` or `index.tsx`. An
-  `index.js`, `main.py` or `main.rb` beside it deploys instead; other files,
+  `index.js`, `index.mjs`, `index.cjs`, `main.py` or `main.rb` beside it deploys instead; other files,
   such as `helpers.js`, don't. `index.tsx` is the entry only when none of
   `index.ts`, `index.mts` and `index.cts` is there.
 

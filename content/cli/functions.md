@@ -54,7 +54,15 @@ archive includes.
 |---|---|---|
 | `hello.js`, `hello.mjs`, `hello.py`, `hello.rb` | `hello` | the file itself |
 | `hello.ts`, `hello.mts`, `hello.cts`, `hello.tsx` | `hello` | the file itself, compiled by Volcano |
-| `checkout/` | `checkout` | `index.js`, else `main.py` or `main.rb`, else `index.cts`, `index.mts`, `index.ts` or `index.tsx` |
+| `checkout/` | `checkout` | `index.js`, else `main.py` or `main.rb`, else `index.mjs`, else `index.cjs`, else `index.cts`, `index.mts`, `index.ts` or `index.tsx` |
+
+`index.js`, `index.mjs` and `index.cjs` are the files Node.js loads the handler from, in that order, and each uploads under its own name.
+A directory needs its entry at its top, such as `checkout/index.mjs`, not `checkout/src/index.mjs`.
+`functions deploy` warns about each directory without an entry and doesn't deploy it. Directories it never packages, such as `node_modules`, `dist` or a path in `.gitignore`, get no warning.
+
+A `hello/` directory whose entry is `index.mjs` or `index.cjs` deploys instead of a `hello.ts` or `hello.tsx` file.
+`hello.js`, `hello.mjs`, `hello.py` or `hello.rb` beside it still deploys instead of the directory.
+CLI 0.85.0 and earlier didn't find such a directory unless a TypeScript index sat beside its JavaScript, so it deployed the `hello.ts` or `hello.tsx` file instead.
 
 ### TypeScript
 
