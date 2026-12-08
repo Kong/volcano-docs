@@ -1351,8 +1351,9 @@ another one. Sending opens the issue's conversation in that project with your
 message at the top.
 
 Open a written issue card to read its conversation. The original request,
-follow-ups, and LavaFlow’s recorded activity appear in order. Use the send
-arrow or press Enter to add a message. Use Shift+Enter for a new line. You can
+follow-ups, and LavaFlow’s recorded activity appear in order.
+LavaFlow keeps routine progress updates brief and includes the details you need to act on a diagnosis.
+Use the send arrow or press Enter to add a message. Use Shift+Enter for a new line. You can
 give LavaFlow more context, ask for a test, or
 request a change to the proposed fix. The conversation keeps each message as
 sent.
