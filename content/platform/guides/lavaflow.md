@@ -882,6 +882,21 @@ only diagnoses opens no pull request. Creating and adding the label fire
 workflows like any other label; see
 [Gate workflows that run a fix](#gate-workflows-that-run-a-fix).
 
+## Ask LavaFlow about a pull request
+
+Leave a GitHub comment on an open pull request LavaFlow created.
+For example, comment on a line of the diff with “Could you keep this button disabled until the request finishes?” or ask “Why does this include a retry?”
+If you have write access to the repository, LavaFlow adds an 👀 reaction as it starts looking at the comment.
+It replies in the same review thread or quotes and links to your original comment in the Conversation tab.
+
+For a change request, LavaFlow reviews the proposed edit and pushes it to the same branch if it passes its checks.
+The reply links to the new commit or explains why no change was pushed.
+You can resolve the thread after reviewing the reply.
+If LavaFlow manages merges for the project, a person with repository write access must approve the revised commit before LavaFlow can merge it.
+
+For the reaction on Conversation comments, the Volcano GitHub App installation needs Issues write permission.
+A GitHub organization owner can accept the updated installation permissions.
+
 ## Review and merge fixes yourself
 
 With `autonomy: open_pr`, you review and merge each fix. This also applies to runs that can only open pull requests in a project set to `merge`, such as runs LavaFlow starts automatically for logged errors. You manage any merge queue entry for these fixes.
