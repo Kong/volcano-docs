@@ -8,6 +8,7 @@ import {
   agentFrontMatter,
   agentMetaTags,
   agentSearchFields,
+  agentSearchIndexOrigins,
   createSearchIndex,
   excerpt,
   loadSearchIndex,
@@ -406,4 +407,19 @@ test("loadSearchIndex refuses an index another build published", async () => {
   const saved = saveSearchIndex(await createSearchIndex(PAGES), "build-1");
   assert.throws(() => loadSearchIndex(saved, "build-2"), /build-1, not this build's build-2/);
   assert.throws(() => loadSearchIndex(undefined, "build-2"), /undefined, not this build's build-2/);
+});
+
+test("agentSearchIndexOrigins downloads only from addresses the deployment sets, or this machine", () => {
+  const siteUrl = "https://volcano.dev";
+  const frontendUrl = "https://abc.frontends.volcano.run/";
+  assert.deepEqual(agentSearchIndexOrigins({ requestUrl: "https://attacker.example/.well-known/search?q=x", frontendUrl, siteUrl }), [
+    "https://abc.frontends.volcano.run",
+    "https://volcano.dev",
+  ]);
+  assert.deepEqual(agentSearchIndexOrigins({ requestUrl: "https://attacker.example/.well-known/search", frontendUrl: "", siteUrl }), [
+    "https://volcano.dev",
+  ]);
+  for (const local of ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000", "http://0.0.0.0:3000"]) {
+    assert.deepEqual(agentSearchIndexOrigins({ requestUrl: `${local}/.well-known/search`, siteUrl }), [local, siteUrl]);
+  }
 });

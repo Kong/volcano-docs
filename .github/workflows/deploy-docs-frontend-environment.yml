@@ -89,13 +89,17 @@ jobs:
         run: volcano login --token "$VOLCANO_TOKEN" --project "$VOLCANO_PROJECT"
 
       # Not shared, so the project's functions never receive them; the frontend
-      # selects them by name.
+      # selects them by name. DOCS_FRONTEND_URL is the frontend's own address,
+      # where the agent search downloads its index; it is empty until the
+      # first deploy creates the frontend.
       - name: Set docs build variables
         env:
           VOLCANO_TOKEN: ${{ secrets.VOLCANO_WEB_TOKEN }}
         run: |
+          docs_frontend_url="$(node scripts/docs-frontend-url.mjs)"
           {
             printf 'DOCS_SITE_URL=%s\n' "$DOCS_SITE_URL"
+            printf 'DOCS_FRONTEND_URL=%s\n' "$docs_frontend_url"
             printf 'NEXT_PUBLIC_POSTHOG_KEY=%s\n' "$NEXT_PUBLIC_POSTHOG_KEY"
             printf 'NEXT_PUBLIC_POSTHOG_HOST=%s\n' "$NEXT_PUBLIC_POSTHOG_HOST"
             printf 'NEXT_PUBLIC_POSTHOG_COOKIELESS_COUNTING=%s\n' "$NEXT_PUBLIC_POSTHOG_COOKIELESS_COUNTING"

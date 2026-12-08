@@ -1,5 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import {
+  agentSearchIndexOrigins,
   agentSearchIndexPath,
   createSearchIndex,
   loadSearchIndex,
@@ -7,7 +8,7 @@ import {
   renderSearchMarkdown,
   searchPages,
 } from "@/lib/agent-search.mjs";
-import { absoluteUrl, markdownUrl } from "@/lib/site-url";
+import { absoluteUrl, markdownUrl, siteUrl } from "@/lib/site-url";
 
 // Docs change only on deploy, so a CDN can keep each query's answer.
 const CACHE_CONTROL = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
@@ -17,26 +18,36 @@ const INDEX_FETCH_TIMEOUT_MS = 5_000;
 
 const INDEX_ID = process.env.AGENT_SEARCH_INDEX_ID ?? "";
 
+// The published index is about 13 MB of JSON; anything far larger is not one.
+const MAX_INDEX_BYTES = 64 * 1024 * 1024;
+
 async function fetchIndex(url: string) {
-  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(INDEX_FETCH_TIMEOUT_MS) });
+  const response = await fetch(url, {
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(INDEX_FETCH_TIMEOUT_MS),
+  });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   let body = Buffer.from(await response.arrayBuffer());
   // A server that sets Content-Encoding: gzip hands over the JSON already decoded.
-  if (body[0] === 0x1f && body[1] === 0x8b) body = gunzipSync(body);
+  if (body[0] === 0x1f && body[1] === 0x8b) body = gunzipSync(body, { maxOutputLength: MAX_INDEX_BYTES });
   return loadSearchIndex(JSON.parse(body.toString("utf8")), INDEX_ID);
 }
 
 // The build publishes the index, so a cold start downloads and loads it in a
 // fraction of a second. Indexing every page here instead took most of a
 // minute on a small production function. Nothing on this path imports the
-// docs source. The file is fetched from the frontend answering this request,
-// then from the site's configured address: staging's DOCS_SITE_URL does not
-// serve the docs, and the request's own address is the frontend's.
+// docs source.
 async function fetchPublishedIndex(request: Request) {
   const path = agentSearchIndexPath(INDEX_ID);
-  const urls = [...new Set([new URL(path, request.url).toString(), absoluteUrl(path)])];
   const failures = [];
-  for (const url of urls) {
+  const origins = agentSearchIndexOrigins({
+    requestUrl: request.url,
+    frontendUrl: process.env.DOCS_FRONTEND_URL,
+    siteUrl: siteUrl.toString(),
+  });
+  for (const origin of origins) {
+    const url = new URL(path, origin).toString();
     try {
       return { ...(await fetchIndex(url)), source: "published" };
     } catch (error) {
@@ -46,8 +57,8 @@ async function fetchPublishedIndex(request: Request) {
   throw new Error(failures.join("; "));
 }
 
-// Development has no published index, and a preview or a local run cannot
-// reach its own on the public site, so they index the pages, slowly.
+// Development has no published index, and a preview cannot reach its own, so
+// they index the pages, slowly.
 async function buildIndex() {
   const { agentSearchSources } = await import("@/lib/agent-search-sources");
   return { ...(await createSearchIndex(await agentSearchSources())), source: "built" };

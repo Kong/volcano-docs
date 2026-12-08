@@ -25,6 +25,25 @@ export function agentSearchIndexPath(id) {
   return `${AGENT_SEARCH_INDEX_DIR}/${id}.json.gz`;
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
+
+/**
+ * Where a server can download its published index: the docs frontend's own
+ * address (DOCS_FRONTEND_URL, which the deploy sets; staging's site redirects
+ * /docs elsewhere), then the site's. Never an address a request names: the
+ * index loaded there answers every later search on that server, and the build
+ * id it must carry is public. A request to this machine is a local
+ * `next start` or CI, which serve their own build's index.
+ *
+ * @param {{ requestUrl: string, frontendUrl?: string, siteUrl: string }} addresses
+ */
+export function agentSearchIndexOrigins({ requestUrl, frontendUrl, siteUrl }) {
+  const origins = [frontendUrl, siteUrl];
+  const requested = new URL(requestUrl);
+  if (LOCAL_HOSTS.has(requested.hostname)) origins.unshift(requested.origin);
+  return [...new Set(origins.filter((origin) => origin).map((origin) => new URL(origin).origin))];
+}
+
 export const MAX_QUERY_LENGTH = 256;
 export const MAX_PAGES = 8;
 export const MAX_SECTIONS_PER_PAGE = 2;
