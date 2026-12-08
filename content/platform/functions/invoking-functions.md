@@ -424,6 +424,161 @@ If your function throws an error:
 }
 ```
 
+## Export a request handler
+
+A Node.js function in HTTP mode can export Web-standard request handlers
+instead of `handler(event)`: a function for each HTTP method, or an object with
+a `fetch` method. Each one receives a
+[`Request`](https://developer.mozilla.org/docs/Web/API/Request) and returns a
+[`Response`](https://developer.mozilla.org/docs/Web/API/Response). Most
+handlers written this way for Vercel run without changes; see
+[Path parameters](#path-parameters) for the exception.
+
+```javascript
+// index.mjs
+export async function GET(request) {
+  const name = new URL(request.url).searchParams.get('name') ?? 'world';
+  return Response.json({ hello: name });
+}
+
+export async function POST(request) {
+  const body = await request.json();
+  return Response.json({ received: body }, { status: 201 });
+}
+```
+
+```bash
+curl "$INVOKE_URL/hello?name=Ada"
+```
+
+```json
+{ "hello": "Ada" }
+```
+
+A `fetch` method serves every method, which is what Hono and other
+Web-standard frameworks export:
+
+```javascript
+// index.mjs
+export default {
+  async fetch(request) {
+    return new Response(`${request.method} ${new URL(request.url).pathname}`);
+  },
+};
+```
+
+- **`handler` wins.** A module that exports `handler` gets the
+  [HTTP mode request event](#http-mode-request-event), even if it also exports
+  `GET` or `fetch`.
+- **`fetch` wins over method exports.** A module that exports both a `fetch`
+  method and `GET` or another method sends every request to `fetch`.
+- **HTTP mode only.** The function must use `invocation_mode: http`; see
+  [Choose an invocation mode](#choose-an-invocation-mode). An RPC call fails
+  with an error that names the setting.
+- **Methods.** A method the module does not export answers `405`. `HEAD` does
+  not fall back to `GET`. `OPTIONS` is answered by Volcano's CORS preflight and
+  never reaches the function.
+- **The request.** `request.url` has the caller's scheme and host and the full
+  path. `X-Forwarded-For`, `X-Real-IP`, `X-Forwarded-Host`, and
+  `X-Forwarded-Proto` carry Volcano's connection metadata, never values the
+  caller sent. The body is limited to 2 MiB, as for any HTTP-mode function.
+- **Caller identity.** In `http_auth_mode: volcano`, Volcano checks the
+  caller's credential, but the handler is not told who called: there is no
+  `__volcano_auth` for it to read. To know the user, use `http_auth_mode: none`
+  and verify the `Authorization` header in the handler.
+- **The response** streams as in [Stream a response](#stream-a-response), with
+  no `config` export. Binary bodies and each `Set-Cookie` pass through as sent.
+- **Errors.** A handler that throws, or returns something other than a
+  `Response`, answers `500` with no body. The error is in the function's logs.
+- **TypeScript** works the same way: export `GET` from `index.ts`.
+
+A Node.js `(req, res)` function works too, as a Vercel function does, with
+Vercel's `req.query`, `req.cookies`, `req.body` and `res.status`, `res.json`,
+`res.send` and `res.redirect`:
+
+```javascript
+// index.js
+module.exports = (req, res) => {
+  res.status(200).json({ hello: req.query.name ?? 'world' });
+};
+```
+
+So does an Express app exported as the module, which keeps its own request and
+response API:
+
+```javascript
+// index.js
+const express = require('express');
+
+const app = express();
+app.get('/hello', (req, res) => res.json({ hello: req.query.name ?? 'world' }));
+
+module.exports = app;
+```
+
+A function like this gets the request's full path, so the app's routes match
+the paths callers use. Writes stream as the function makes them. A function
+that throws before it answers gets a `500`. So does a default export that
+returns `{ statusCode, body }` or a `Response` instead of answering through
+`res`; the function's logs say which export to use instead. A module that only
+calls `app.listen()` is not supported yet. Read the request body from
+`req.body` or with `req.on('data')`: as on Vercel,
+`for await (const chunk of req)` reads nothing when the request has a
+`Content-Type`.
+
+### Path parameters
+
+Vercel fills `req.query` from a dynamic route file name, so
+`api/users/[id].js` reads `req.query.id`. A Volcano function is a directory,
+not a route file, so nothing fills that parameter. The function gets the
+request's path instead: a call to `$INVOKE_URL/42` arrives with `req.url` (or
+the path of `request.url`) set to `/42`, and the function reads the ID from
+it.
+
+A Python function in HTTP mode can define a WSGI or ASGI app instead of
+`handler(event, context)`, named `app` or `application`, as a Vercel function
+does:
+
+```python
+# main.py
+from flask import Flask, request
+
+app = Flask(__name__)
+
+
+@app.get("/hello")
+def hello():
+    return {"hello": request.args.get("name", "world")}
+```
+
+```python
+# main.py
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/hello")
+def hello(name: str = "world"):
+    return {"hello": name}
+```
+
+A `BaseHTTPRequestHandler` subclass named `handler` works too, served one
+request at a time with its `do_GET`, `do_POST` and other methods. A method the
+class does not define answers `501`.
+
+- A `handler` function keeps the
+  [HTTP mode request event](#http-mode-request-event), even beside an `app`.
+- An ASGI app's `lifespan` startup runs once, before the first request. If it
+  fails, every request that instance serves answers `500`.
+- An app that raises answers `500` with no body, and the exception is in the
+  function's logs with its type and stack. A response the app finished before
+  it raised, such as Starlette's own error page, is sent instead.
+- Python responses are sent whole when the app finishes, so a FastAPI
+  `StreamingResponse` or server-sent events arrive at the end. The response is
+  limited to 6 MiB.
+- Add Flask, FastAPI or another framework to `requirements.txt` as usual.
+
 ## Stream a response
 
 An HTTP-mode Node.js function can send its response while it is still
@@ -552,7 +707,7 @@ Function route.
 - **`HEAD`.** The function runs, and Volcano drops the body.
 - **Opt-in.** Returning a stream without the `config` export fails the
   invocation with a `500`, and the function's logs show an error that names
-  the export. A callback-style handler, `(event, context, callback)`, cannot
+  the export. A [request handler](#export-a-request-handler) needs no opt-in. A callback-style handler, `(event, context, callback)`, cannot
   opt in.
 - **Python and Ruby.** These runtimes return the whole response at once.
   Volcano sends it when the function returns.

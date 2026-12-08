@@ -96,7 +96,8 @@ curl -X POST "https://api.volcano.dev/imports/github/preflight" \
 | `project_name` | yes | The new project's name: letters, digits, `_` and `-`. |
 | `target` | yes | `production`. |
 | `branch` | no | The branch to deploy. It becomes the project's production branch. Defaults to the repository's default branch. |
-| `root_directory` | no | The directory holding the project, as in a monorepo. Empty or omitted means the repository root. It becomes the project's root directory. |
+| `root_directory` | no | The directory holding the project, as in a monorepo. Empty or omitted means the repository root. It becomes the project's root directory. A deployment receives only this directory. |
+| `app_root` | no | The Next.js app's directory, relative to `root_directory`, when the root directory holds a workspace that installs the app. Empty or omitted means the app at the root directory. It becomes the frontend's app root. A repository with `.volcano/source-layout.json` takes none. |
 
 The response is an import report. The parts that matter for a GitHub
 repository:
@@ -113,6 +114,7 @@ repository:
     "branch": "main",
     "commit_sha": "6f2b1c9a4e8d3f7b0a5c2e9d1f4b8a6c3e7d0b25",
     "root_directory": "",
+    "app_root": "",
     "functions": [
       { "name": "checkout", "runtime": "nodejs22.x", "kind": "standard" }
     ],
@@ -124,7 +126,10 @@ repository:
     ],
     "sandboxes": [],
     "unsupported": [],
-    "deployable": true
+    "deployable": true,
+    "candidates": [
+      { "root_directory": "admin", "app_root": "", "reasons": ["nextjs_app"] }
+    ]
   },
   "findings": [
     {
@@ -145,19 +150,34 @@ repository:
   [layout rules](git-deploy.md#repository-layout) as a push. A `functions/`
   directory at the root directory is listed as unsupported, never deployed.
   So is a function directory holding TypeScript but no entry the build
-  compiles.
+  compiles. In a repository without a `volcano/` directory, an `api/`
+  directory at the root directory that holds functions written for Vercel
+  (`.js`, `.mjs`, `.ts`, `.tsx` or `.py` files) is listed as one unsupported
+  item, `api`, never deployed. To deploy them, move each one under
+  `volcano/functions` and set `invocation_mode: http` for it: a function in
+  HTTP mode runs most Vercel request handlers without changes (see
+  [Export a request handler](../functions/invoking-functions.md#export-a-request-handler)).
+  A dynamic route such as `api/users/[id].js` reads its parameter from the
+  request path instead (see
+  [Path parameters](../functions/invoking-functions.md#path-parameters)).
 - **Frontends:** without `.volcano/source-layout.json`, the app at the root
-  directory is the one frontend, named after the project (or `web` when the
-  project name isn't a valid frontend name). With a source layout, every
-  frontend it names is listed. A frontend has `supported: false` only when
-  Volcano can tell the [frontend build](../frontends/deploy.md) would refuse
-  it: there is no app at its path; nothing marks it as a Next.js app (no `next`
-  dependency, `next build` script, `next.config.*` file, or `app/` or `pages/`
-  directory, at the top or under `src/`); no package declares `next` for the build to install; it holds
-  more than one Next.js app and no app root picks one; or its Next.js version
-  is one the build refuses. Any other frontend has `supported: true`, and the
-  build decides. A `package.json` that names no framework beside functions is
-  their dependency manifest and isn't listed.
+  directory, or at `app_root` below it, is the one frontend, named after the
+  project (or `web` when the project name isn't a valid frontend name). With a
+  source layout, every frontend it names is listed. A frontend has
+  `supported: false` only when Volcano can tell the
+  [frontend build](../frontends/deploy.md) would refuse it: there is no app at
+  its path; nothing marks it as a Next.js app (no `next` dependency,
+  `next build` script, `next.config.*` file, or `app/` or `pages/` directory,
+  at the top or under `src/`); no package declares `next` for the build to
+  install; it holds more than one Next.js app and no app root picks one; or its
+  Next.js version is one the build refuses. Without a source layout it is also
+  unsupported when its dependencies can't be installed from the root directory
+  alone, such as a `workspace:*` package of a workspace above it; the reason
+  names the dependency and the `root_directory` and `app_root` that deploy it.
+  Any other frontend
+  has `supported: true`, and the build decides. A `package.json` at the root
+  directory that names no framework beside functions is their dependency
+  manifest and isn't listed.
 - **Migrations** under `volcano/migrations` are listed per database. The import
   never applies them; see [Migrations](#migrations).
 - **Unsupported items** are listed in `unsupported`, each with its path and
@@ -167,7 +187,50 @@ repository:
 
 `deployable` is `true` when the commit holds at least one function or one
 supported frontend. When it is `false`, `readiness` is `blocked` by the finding
-`import.nothing_deployable`, whose message names what was found.
+`import.nothing_deployable`, whose message names what was found and whose
+remediation names the first candidate, if there is one.
+
+### Import an app from a monorepo
+
+`candidates` lists other settings below the root directory that hold something
+a deployment would deploy, so you don't have to guess where a monorepo keeps
+its app. It is filled on every preflight of a repository without
+`.volcano/source-layout.json`, whether or not the root directory deploys
+anything:
+
+| `reasons` | Meaning |
+| --- | --- |
+| `nextjs_app` | A Next.js app the frontend build supports, by the same checks as `frontends`. |
+| `volcano_functions` | A `volcano/functions` directory with at least one function. |
+
+A deployment receives only its root directory. An app that installs from a
+pnpm, npm or Yarn workspace, such as `apps/web` depending on `workspace:*`
+packages, is listed with the workspace root as `root_directory` and its own
+directory as `app_root`, so the build installs the whole workspace. Any other
+app, and a `volcano/functions` directory, is listed as its own
+`root_directory`.
+
+Preflight looks two directory levels below the root directory, and deeper for
+members of a workspace the root directory declares in `package.json`
+`workspaces` or `pnpm-workspace.yaml`. It skips `node_modules`, build output,
+and directories whose names start with `.` or `_`, and lists at most 20
+candidates, sorted by path. To import one, run preflight again with its
+`root_directory` and `app_root`, and start the import with those fields and
+the new report's fingerprint:
+
+```bash
+curl -X POST "https://api.volcano.dev/imports/github/preflight" \
+  -H "Authorization: Bearer $VOLCANO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "connection_id": "9f1c2b7e-1f34-4a0d-9c7a-5b2f1d0e8a11",
+    "source_id": "812345678",
+    "project_name": "storefront",
+    "target": "production",
+    "root_directory": "",
+    "app_root": "apps/web"
+  }'
+```
 
 An unsupported frontend is left out of the import's first deployment. Its
 `github.unsupported_frontend` finding is a warning; everything else deploys.
@@ -199,11 +262,12 @@ function, then run preflight again.
 | --- | --- | --- |
 | `422` | `import_repository_empty` | The repository has no commits. |
 | `422` | `import_branch_not_found` | The branch doesn't exist. |
-| `422` | `import_source_invalid` | A deployment would refuse the commit, such as a missing `root_directory` or an invalid `volcano-config.yaml`. `error` gives the reason. |
+| `422` | `import_source_invalid` | A deployment would refuse the commit, such as a missing `root_directory` or an invalid `volcano-config.yaml`, or `app_root` is set for a repository with `.volcano/source-layout.json`. `error` gives the reason. |
 | `403` | | The App installation no longer has access to the repository. |
 | `404` | | Your connection can't reach the repository through any installation, or the connection isn't yours. |
 | `409` | | The GitHub connection must be reconnected. |
-| `429` | | GitHub's rate limit, or another preflight or start of yours is still preparing a repository. Retry shortly. |
+| `429` | `provider_rate_limited` | GitHub's rate limit. Retry shortly. |
+| `429` | `import_check_in_progress` | Another preflight or start of yours is still preparing a repository. Retry after `Retry-After`, a few seconds. |
 
 ## Start the import
 
@@ -252,7 +316,8 @@ The import creates the project and connects it to the repository with:
 
 - the selected branch as the production branch, and the selected root directory;
 - auto-deploy and function deploys on;
-- the root-directory frontend selected when preflight reported it supported.
+- the frontend at the root directory or `app_root` selected, with that app
+  root, when preflight reported it supported.
 
 The project keeps accepting direct deploys from the CLI and API, as any
 connected project does; see
