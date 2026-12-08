@@ -65,7 +65,8 @@ the same project. So [`deploy-docs-frontend.yml`](.github/workflows/deploy-docs-
 also uploads each push to `main` to volcano-web's project, on
 [staging.volcano.dev](https://staging.volcano.dev) first and then, once staging
 succeeds, on [volcano.dev](https://volcano.dev), with `DOCS_SITE_URL` set to
-that site. LavaFlow stays on the `volcano-docs` projects, whose Git deployments
+that site and `DOCS_FRONTEND_URL` to the frontend's own address, where its agent
+search downloads the index the build published. LavaFlow stays on the `volcano-docs` projects, whose Git deployments
 it can read; a commit that fails to build fails in both, and each site keeps
 serving its last good build. The `staging` and `production` environments,
 limited to `main`, hold volcano-web's `VOLCANO_API_URL`, `VOLCANO_WEB_PROJECT_ID`,

@@ -8,12 +8,15 @@ import {
   agentFrontMatter,
   agentMetaTags,
   agentSearchFields,
+  agentSearchIndexOrigins,
   createSearchIndex,
   excerpt,
+  loadSearchIndex,
   pageSections,
   parseSearchQuery,
   queryStems,
   renderSearchMarkdown,
+  saveSearchIndex,
   searchPages,
 } from "./agent-search.mjs";
 
@@ -376,4 +379,47 @@ test("agentFrontMatter writes the fields as quoted YAML under agent", () => {
   );
   const fields = agentSearchFields((path) => `${SITE}${path}`);
   assert.deepEqual(yaml.load(agentFrontMatter(fields).split("---\n")[1]), { agent: fields });
+});
+
+test("a saved index, loaded again, answers as the one built from the pages", async () => {
+  const built = await createSearchIndex(PAGES);
+  const loaded = loadSearchIndex(JSON.parse(JSON.stringify(saveSearchIndex(built, "build-1"))), "build-1");
+  for (const query of ["lock", "exit code 3", "ownership_verification_required", "How do I wait for a human approval?"]) {
+    assert.deepEqual(await searchPages(loaded, query), await searchPages(built, query), query);
+  }
+  assert.deepEqual(loaded.pages.get("/docs/locks"), LOCKS.page);
+  assert.equal(loaded.openings.get("/docs/locks"), "Locks keep two workers off the same job.");
+});
+
+test("saveSearchIndex keeps only the fields a search reads, without touching the live index", async () => {
+  const built = await createSearchIndex(PAGES);
+  const before = await searchPages(built, "lock");
+  const saved = saveSearchIndex(built, "build-1");
+  for (const doc of Object.values(saved.orama.docs.docs)) {
+    assert.deepEqual(Object.keys(doc).sort(), ["heading", "markdown", "page", "url"]);
+  }
+  assert.equal(saved.orama.sorting.enabled, false);
+  assert.deepEqual(await searchPages(built, "lock"), before);
+  assert.ok(Object.values(built.db.data.docs.docs).every((doc) => "content" in doc));
+});
+
+test("loadSearchIndex refuses an index another build published", async () => {
+  const saved = saveSearchIndex(await createSearchIndex(PAGES), "build-1");
+  assert.throws(() => loadSearchIndex(saved, "build-2"), /build-1, not this build's build-2/);
+  assert.throws(() => loadSearchIndex(undefined, "build-2"), /undefined, not this build's build-2/);
+});
+
+test("agentSearchIndexOrigins downloads only from addresses the deployment sets, or this machine", () => {
+  const siteUrl = "https://volcano.dev";
+  const frontendUrl = "https://abc.frontends.volcano.run/";
+  assert.deepEqual(agentSearchIndexOrigins({ requestUrl: "https://attacker.example/.well-known/search?q=x", frontendUrl, siteUrl }), [
+    "https://abc.frontends.volcano.run",
+    "https://volcano.dev",
+  ]);
+  assert.deepEqual(agentSearchIndexOrigins({ requestUrl: "https://attacker.example/.well-known/search", frontendUrl: "", siteUrl }), [
+    "https://volcano.dev",
+  ]);
+  for (const local of ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000", "http://0.0.0.0:3000"]) {
+    assert.deepEqual(agentSearchIndexOrigins({ requestUrl: `${local}/.well-known/search`, siteUrl }), [local, siteUrl]);
+  }
 });

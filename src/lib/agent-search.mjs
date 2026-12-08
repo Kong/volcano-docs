@@ -11,9 +11,38 @@
 // tables and code, where limits, error codes, and flags live, and ranking its
 // per-paragraph entries by page put unrelated pages first.
 
-import { components, create, insertMultiple, search } from "@orama/orama";
+import { components, create, insertMultiple, load, save, search } from "@orama/orama";
 
 export const SEARCH_PATH = "/.well-known/search";
+
+// Where the build publishes the index named `id`
+// (scripts/emit-agent-search-index.mjs), gzip-compressed, for the search route
+// to load on a cold start.
+export const AGENT_SEARCH_INDEX_DIR = "/docs/agent-search-index";
+
+/** @param {string} id */
+export function agentSearchIndexPath(id) {
+  return `${AGENT_SEARCH_INDEX_DIR}/${id}.json.gz`;
+}
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
+
+/**
+ * Where a server can download its published index: the docs frontend's own
+ * address (DOCS_FRONTEND_URL, which the deploy sets; staging's site redirects
+ * /docs elsewhere), then the site's. Never an address a request names: the
+ * index loaded there answers every later search on that server, and the build
+ * id it must carry is public. A request to this machine is a local
+ * `next start` or CI, which serve their own build's index.
+ *
+ * @param {{ requestUrl: string, frontendUrl?: string, siteUrl: string }} addresses
+ */
+export function agentSearchIndexOrigins({ requestUrl, frontendUrl, siteUrl }) {
+  const origins = [frontendUrl, siteUrl];
+  const requested = new URL(requestUrl);
+  if (LOCAL_HOSTS.has(requested.hostname)) origins.unshift(requested.origin);
+  return [...new Set(origins.filter((origin) => origin).map((origin) => new URL(origin).origin))];
+}
 
 export const MAX_QUERY_LENGTH = 256;
 export const MAX_PAGES = 8;
@@ -271,11 +300,8 @@ function stems(text) {
   return excerptTokenizer.tokenize(text, undefined, "excerpt", false);
 }
 
-/**
- * @param {SearchSource[]} sources
- */
-export async function createSearchIndex(sources) {
-  const db = create({
+function emptyIndex() {
+  return create({
     // `page`, `url`, and `markdown` are stored with each document but not
     // indexed: nothing searches them.
     schema: {
@@ -286,11 +312,74 @@ export async function createSearchIndex(sources) {
       code: "string",
     },
     components: { tokenizer: wholeWordTokenizer() },
+    // Results are ranked by relevance, never sorted by a property, and the
+    // sort index was a quarter of the published file.
+    sort: { enabled: false },
   });
+}
+
+/**
+ * @param {import("@orama/orama").AnyOrama} db
+ * @param {Map<string, string>} openings
+ * @param {SearchPage[]} pages
+ */
+function searchIndex(db, openings, pages) {
+  return {
+    db,
+    openings,
+    pages: new Map(pages.map((page) => [page.url, page])),
+    cacheLimit: db.tokenizer.normalizationCache.size + MAX_CACHED_QUERY_TOKENS,
+  };
+}
+
+/**
+ * @param {SearchSource[]} sources
+ */
+export async function createSearchIndex(sources) {
+  const db = emptyIndex();
   const sections = sources.flatMap(pageSections);
   await insertMultiple(db, sections);
   const openings = new Map(sections.filter((section) => section.url === section.page).map((section) => [section.page, section.markdown]));
-  return { db, openings, cacheLimit: db.tokenizer.normalizationCache.size + MAX_CACHED_QUERY_TOKENS };
+  return searchIndex(db, openings, sources.map((source) => source.page));
+}
+
+// A section's fields that only indexing reads. The search reads a hit's page,
+// url, heading, and markdown, so the saved index leaves the rest out.
+const STORED_FIELDS = ["page", "url", "heading", "markdown"];
+
+/**
+ * The index as JSON, named `id`, for the build to publish and a cold start to
+ * load instead of indexing every page again.
+ *
+ * @param {Awaited<ReturnType<typeof createSearchIndex>>} index
+ * @param {string} id
+ */
+export function saveSearchIndex({ db, openings, pages }, id) {
+  const orama = save(db);
+  // save() hands back the live documents, so copy the fields kept rather
+  // than delete the others.
+  const docs = Object.fromEntries(
+    Object.entries(orama.docs.docs).map(([id, doc]) => [id, Object.fromEntries(STORED_FIELDS.map((field) => [field, doc[field]]))]),
+  );
+  return {
+    id,
+    orama: { ...orama, docs: { ...orama.docs, docs } },
+    openings: [...openings],
+    pages: [...pages.values()],
+  };
+}
+
+/**
+ * @param {ReturnType<typeof saveSearchIndex>} saved
+ * @param {string} id the index this build expects
+ */
+export function loadSearchIndex(saved, id) {
+  if (saved?.id !== id) {
+    throw new Error(`agent search: the index is ${saved?.id}, not this build's ${id}`);
+  }
+  const db = emptyIndex();
+  load(db, saved.orama);
+  return searchIndex(db, new Map(saved.openings), saved.pages);
 }
 
 // A page's score is its best section plus a little for the next few, so a
