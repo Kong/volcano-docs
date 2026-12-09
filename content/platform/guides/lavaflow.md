@@ -2934,9 +2934,8 @@ review. The thread gets the outcome; the diagnosis stays in Volcano. See
 
 ## Run LavaFlow from Jira
 
-Mention `@LavaFlow` in a bound Jira Cloud project to start a run using the
-connected Volcano project's settings. Follow the run in your private Jira
-agent conversation. See [Run LavaFlow from a Jira ticket](lavaflow-jira.md).
+Mention `@Volcano` in a bound Jira Cloud project to start a run using the connected Volcano project's settings.
+Follow the run in your private Jira agent conversation. See [Run LavaFlow from a Jira ticket](lavaflow-jira.md).
 
 ## Fix Aikido issues
 

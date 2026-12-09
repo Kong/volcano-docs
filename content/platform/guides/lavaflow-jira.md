@@ -1,14 +1,16 @@
 ---
 title: 'Run LavaFlow from a Jira ticket'
-description: 'Mention LavaFlow on a Jira Cloud ticket and follow the run in your private agent conversation.'
+description: 'Mention @Volcano on a Jira Cloud ticket and follow the LavaFlow run in your private agent conversation.'
 ---
 
-Comment with `@LavaFlow` on a ticket in a connected Jira project. [LavaFlow](lavaflow.md) uses the ticket to investigate the problem and follows the connected Volcano project's LavaFlow settings for diagnosis, pull requests, and merge. You can follow the run and open the Volcano run or GitHub pull request from your private Jira agent conversation.
+Select `@Volcano` from the mention picker in a Jira ticket comment to start [LavaFlow](lavaflow.md).
+LavaFlow investigates the ticket and follows the connected Volcano project's settings for diagnosis and pull requests.
+Follow the run and open the Volcano run or GitHub pull request from your private Jira agent conversation.
 
 For a specific change, describe it in your own comment:
 
 ```text
-@LavaFlow Add an empty-state message when a customer has no saved searches.
+@Volcano Add an empty-state message when a customer has no saved searches.
 ```
 
 LavaFlow uses the ticket's summary, description, and the triggering comment. The triggering comment can request a code change. The ticket description supplies context for the investigation. Other comments, attachments, and linked pages stay in Jira.
@@ -29,4 +31,6 @@ Each person who will invoke LavaFlow links their own Jira identity. To remove ac
 
 The Jira agent conversation is private to the requester. Jira keeps its existing ticket assignee, status, and comments. To see the latest progress on a run that outlasts the Jira conversation, open the run in Volcano.
 
-The Volcano project's stage governs what happens next. With **Diagnose**, LavaFlow investigates and links to findings in Volcano. With **Pull Request**, it can open a PR for review. With **Merge**, a fix can merge after it meets the project's LavaFlow policy and GitHub's checks and approvals. You can request a narrower outcome in your comment, such as keeping a PR in draft.
+With **Diagnose**, LavaFlow investigates and links to its findings in Volcano.
+With **Pull Request** or **Merge**, a Jira-triggered run can open a pull request for review.
+You can request a narrower outcome in your comment, such as keeping the pull request in draft.
