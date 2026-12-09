@@ -322,6 +322,29 @@ curl -X DELETE https://api.volcano.dev/projects/PROJECT_ID/variables/API_KEY \
   -H "Authorization: Bearer $PLATFORM_TOKEN"
 ```
 
+## When a Stored Value Can't Be Read
+
+Volcano stores every variable value encrypted. If a stored value can no longer
+be decrypted, requests that need it return `409` with the code
+`variable_value_unreadable` and the variable's name, never its value:
+
+```json
+{
+  "error": "the stored value of variable \"API_KEY\" cannot be read; set the variable again or delete it",
+  "code": "variable_value_unreadable"
+}
+```
+
+That includes reading the variable or the list, and creating, updating, or
+deleting any other variable in the project, since each of these deploys the
+project's environment and would otherwise drop the variable silently. Changes to
+`shared_variables` lists return the same error.
+
+To repair it, [set the variable again](#update-a-variable) or
+[delete it](#delete-a-variable). Neither needs the old value, and both deploy
+the change. If either returns `500`, send the same request again. The project's
+other requests then work again.
+
 ## Common Variables
 
 ```bash
