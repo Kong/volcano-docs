@@ -882,6 +882,31 @@ only diagnoses opens no pull request. Creating and adding the label fire
 workflows like any other label; see
 [Gate workflows that run a fix](#gate-workflows-that-run-a-fix).
 
+## Ask LavaFlow about a pull request
+
+If you have write access to the repository, leave a GitHub comment on an open
+pull request LavaFlow created and still tracks.
+For example, comment on a line of the diff with “Could you keep this button disabled until the request finishes?” or ask “Why does this include a retry?”
+LavaFlow adds an 👀 reaction as it starts looking at the comment.
+It replies in the same review thread or quotes and links to your original comment in the Conversation tab.
+
+For a change request, LavaFlow reviews the proposed edit. It can push a revised
+commit to the same branch after its review passes and the repository meets the
+[workflow requirements](#check-before-ci-starts). The pull request must still
+use the branches and commit LavaFlow expects and be outside the merge queue.
+The revised commit allows repository CI to run.
+The reply links to the new commit or explains why no change was pushed.
+You can resolve the thread after reviewing the reply.
+
+With [`autonomy: merge`](#merge-fixes), someone with repository write access
+must submit an approving GitHub review on the revised commit before LavaFlow
+can queue or merge it. The run can report `waiting_for_approval` with reason
+`github_comment_revision_needs_approval`. If the automatic merge was already
+[held or stopped](#waiting-and-held), you still manage the merge after a revision.
+
+For the reaction on Conversation comments, the Volcano GitHub App installation needs Issues write permission.
+A GitHub organization owner can accept the updated installation permissions.
+
 ## Review and merge fixes yourself
 
 With `autonomy: open_pr`, you review and merge each fix. This also applies to runs that can only open pull requests in a project set to `merge`, such as runs LavaFlow starts automatically for logged errors. You manage any merge queue entry for these fixes.
@@ -943,9 +968,9 @@ branch ruleset:
    branches** add your production branch, such as `main`.
 3. Turn on **Require status checks to pass**, choose **Add checks**, and add
    the name your pull request workflow's job reports, such as `test`. Leave
-   **Require branches to be up to date before merging** off: LavaFlow doesn't
-   update fix branches, so it stops a fix whose base branch requires that, with
-   `branch_behind`.
+   **Require branches to be up to date before merging** off. LavaFlow stops
+   automatic merging with `branch_behind` when the fix needs an update to
+   satisfy that rule.
 4. Leave the Volcano GitHub App off the ruleset's bypass list. LavaFlow holds
    every fix on a base branch whose rules it can bypass, with `rules_bypass`.
 5. Choose **Create**.
@@ -1023,10 +1048,10 @@ doesn't turn merging on again: turn it on again yourself.
 ### Waiting and held
 
 A fix that only waits, for its checks or a merge queue slot, keeps moving, and
-LavaFlow merges it when the wait ends. A held fix is yours for good: LavaFlow
-never merges, pushes to, rebases or dequeues it again. The run's
-`hold_reasons` say why. Review it and merge it on GitHub if you want it, or
-close it.
+LavaFlow merges it when the wait ends. A held fix leaves the merge in your
+hands. The run's `hold_reasons` say why. Review it and merge it on GitHub if
+you want it, or close it. A [requested revision](#ask-lavaflow-about-a-pull-request)
+can update the fix while the merge stays held.
 
 A fix that needs a person when its pull request opens shows
 `waiting_for_checks` until LavaFlow's first read records it as `held`.
@@ -1150,6 +1175,7 @@ A run that may merge carries `merge`:
 | `status`             | Meaning                                                                                                                      |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `waiting_for_checks` | Waits for the checks on the fix's commit                                                                                     |
+| `waiting_for_approval` | Waits for a person to approve the current commit                                                                          |
 | `queued`             | In the repository's merge queue                                                                                              |
 | `merged`             | Merged; the run's `pull_request.state` is `merged`                                                                           |
 | `held`               | Handed to you for good, for `hold_reasons`; each `question` says why LavaFlow holds it and what to check before you merge it |
@@ -1162,9 +1188,10 @@ Once `status` is `merged`, `merged_by_lavaflow` says who merged the fix:
 after you merge it.
 
 `reason` says why a merge stopped, or what a waiting merge is paused for. A
-stopped merge leaves the pull request open for you, and LavaFlow never merges,
-pushes to, rebases or dequeues it again. Unless the table says otherwise,
-review the change, then merge or close the pull request yourself.
+stopped merge leaves the pull request open for you to manage. Unless the table
+says otherwise, review the change, then merge or close the pull request
+yourself. A [requested revision](#ask-lavaflow-about-a-pull-request) leaves the
+automatic merge stopped.
 
 | `reason`                   | Why LavaFlow stopped, and what to do                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1345,17 +1372,21 @@ Check **Blocked** for issues that need a decision or whose run did not finish su
 **Done** holds completed diagnoses, merged fixes, resolved issues, and ignored issues.
 
 With LavaFlow on, the project owner can choose **New issue** at the top of
-**Ready**. The project picker beside **Send to LavaFlow** shows where the issue
+**Ready**. The project picker in the dialog shows where the issue
 will go. It starts on the current project and keeps your draft when you choose
-another one. Sending opens the issue's conversation in that project with your
-message at the top.
+another one. **Send to LavaFlow** queues the run and opens its conversation.
+To open the same issue form from an active conversation, choose **New task**
+at the top of the conversation. Each task has its own conversation.
+[Run limits](#start-a-run) still apply.
 
 Open a written issue card to read its conversation. The original request,
-follow-ups, and LavaFlow’s recorded activity appear in order. Use the send
+follow-ups, and LavaFlow’s progress appear as it works. You can see when
+LavaFlow reads files, checks build results, and prepares a fix. LavaFlow keeps
+routine progress updates brief and includes the details you need to act on a
+diagnosis. Reopen the conversation to catch up after a disconnect. Use the send
 arrow or press Enter to add a message. Use Shift+Enter for a new line. You can
-give LavaFlow more context, ask for a test, or
-request a change to the proposed fix. The conversation keeps each message as
-sent.
+give LavaFlow more context, ask for a test, or request a change to the proposed
+fix.
 
 When LavaFlow has a proposed fix, open **Changes** to read the diff in Volcano.
 Choose **Ask for changes** to return to the conversation and send feedback.
@@ -1398,6 +1429,13 @@ The API returns `200` with the latest `version` and a `data` array of prompts
 in order from oldest to newest. An entry includes its version, mode,
 description, creation time, and status. It can include the author's name and
 the ID of the run that used it.
+
+To include live activity, add `after_sequence=0` on the first request.
+The response then includes an `activity` array and a `more_activity` boolean
+alongside `version` and `data`. Each activity entry has `sequence`,
+`occurred_at`, `actor`, `message`, and `run_id` fields. While `more_activity`
+is true, request the next page with `after_sequence` set to the last entry's
+`sequence`. Use that cursor to resume after a disconnect.
 
 To send a follow-up, sign in as the project owner. From a terminal, use a
 `volcano login` token with a live sign-in or an expiring platform token.
