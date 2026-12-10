@@ -25,7 +25,7 @@ Jira Cloud must have Rovo enabled. The Volcano project's capabilities must inclu
 4. In the Volcano project's LavaFlow **Integrations**, choose the Jira site and select **Get Jira approval code**. A Jira administrator enters that code and the Jira project key in their Jira LavaFlow settings.
 5. In Volcano, select **Check verification**, check the approved Jira project, and choose **Bind Jira project**. Each Jira project has one Volcano target. LavaFlow uses that target's configured repository.
 
-Each person who will invoke LavaFlow links their own Jira identity. To remove access, choose **Disconnect** in Volcano Account Settings. To stop an entire Jira project from starting runs, choose **Unbind** in the Volcano project's integrations or uninstall LavaFlow in Jira. Those changes also stop outstanding work when LavaFlow next checks access. Any GitHub actions already completed remain in place.
+Each person who will invoke LavaFlow links their own Jira identity. To remove access, choose **Disconnect** in Volcano Account Settings. To stop an entire Jira project from starting runs, find its site and project key in the Volcano project's integrations and choose **Unbind**. You can also uninstall LavaFlow in Jira. Those changes also stop outstanding work when LavaFlow next checks access. Any GitHub actions already completed remain in place.
 
 ## Follow a run
 
