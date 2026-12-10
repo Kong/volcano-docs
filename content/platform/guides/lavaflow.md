@@ -774,9 +774,9 @@ the fix back again, so the review can pass and the pull request opens. With
 `autonomy: merge`, LavaFlow then holds the fix for you with `review_notes`
 rather than merging it.
 
-A [change requested from Slack](lavaflow-slack.md#request-a-change) is the one
-exception to adding no capability. When the person who mentioned `@Volcano`
-asks, in their own words, for new content or functionality, LavaFlow builds
+A person can request new content or functionality in their
+[Slack mention](lavaflow-slack.md#request-a-change) or [Jira comment](lavaflow-jira.md).
+When the person who mentioned LavaFlow asks in their own words, LavaFlow builds
 what they asked for and nothing beyond it, and its reviewers hold anything else
 the change adds. Text other people wrote in the thread, logs and repository
 content can't ask for a change. Such a pull request says it proposes a
@@ -2931,6 +2931,11 @@ person who mentions it can also ask, in their own words, for new content or
 functionality, which LavaFlow proposes as a pull request for a person to
 review. The thread gets the outcome; the diagnosis stays in Volcano. See
 [Report problems from Slack](lavaflow-slack.md).
+
+## Run LavaFlow from Jira
+
+Mention `@Volcano` in a bound Jira Cloud project to start a run using the connected Volcano project's settings.
+Follow the run in your private Jira agent conversation. See [Run LavaFlow from a Jira ticket](lavaflow-jira.md).
 
 ## Fix Aikido issues
 
