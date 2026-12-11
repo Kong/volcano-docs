@@ -124,6 +124,7 @@ repository:
     "migrations": [
       { "database": "", "files": ["001_create_orders.sql"] }
     ],
+    "migrations_directory": "volcano/migrations",
     "sandboxes": [],
     "unsupported": [],
     "deployable": true,
@@ -133,12 +134,12 @@ repository:
   },
   "findings": [
     {
-      "code": "github.migrations_after_first_deploy",
+      "code": "github.migrations_on_first_deploy",
       "resource": { "kind": "git_repository", "name": "acme/storefront" },
-      "disposition": "deferred",
+      "disposition": "manual",
       "impact": "warning",
-      "message": "The first deployment does not apply the 1 SQL files under volcano/migrations: a new project has no database yet.",
-      "remediation": "Add the project's database, then push to main with deploy_migrations on to apply them, or baseline them if the database already has this schema."
+      "message": "Found 1 SQL files under volcano/migrations. With deploy_migrations on, the first deployment applies them before anything deploys; a failed migration deploys nothing. The import creates the database they run against: main.",
+      "remediation": "Turn deploy_migrations on to apply them, or leave it off and apply them later; baseline them instead if the database will already have this schema."
     }
   ]
 }
@@ -178,8 +179,12 @@ repository:
   has `supported: true`, and the build decides. A `package.json` at the root
   directory that names no framework beside functions is their dependency
   manifest and isn't listed.
-- **Migrations** under `volcano/migrations` are listed per database. The import
-  never applies them; see [Migrations](#migrations).
+- **Migrations** under `volcano/migrations` are listed per database. When it
+  holds no SQL files, the `<timestamp>_<name>.sql` files directly under
+  `supabase/migrations` are listed instead, for one database.
+  `migrations_directory` names the directory read. Preflight checks them
+  without a database, and reports each problem as a warning; see
+  [Migrations](#migrations).
 - **Unsupported items** are listed in `unsupported`, each with its path and
   reason, and as findings. The import leaves them out and deploys everything
   else, except a function holding TypeScript with no entry the build
@@ -253,7 +258,8 @@ function, then run preflight again.
 | --- | --- | --- |
 | `github.unsupported_frontend` | `warning` | A frontend that isn't deployed. |
 | `github.unsupported_function` | `warning`, or `blocking` for TypeScript with no entry the build compiles | A function that isn't deployed. |
-| `github.migrations_after_first_deploy` | `warning` | Migration files the first deployment doesn't apply. |
+| `github.migrations_on_first_deploy` | `warning` | Migration files the first deployment applies with `deploy_migrations` on, and the databases the import creates for them. |
+| `github.migrations_invalid` | `warning` | A migration file a run would refuse, such as a bad name or layout, named in `message`. Up to 20. |
 | `import.nothing_deployable` | `blocking` | No function and no supported frontend. |
 
 ### Preflight errors
@@ -310,7 +316,8 @@ curl -X POST "https://api.volcano.dev/imports/github/runs" \
 | --- | --- |
 | `preflight_fingerprint` | The `fingerprint` of the report you showed the user. |
 | `variables` | Project variables to store before the first deployment, up to 500. Volcano reads nothing from the repository's env files. |
-| `deploy_migrations` | Sets the project's `apply_migrations` Git deploy setting, so later pushes apply the commit's migrations; the first deployment never does. Defaults to `false`. It lets anyone who can push to the branch run SQL as the database owner, so protect the branch first, as in [Apply migrations on push](git-deploy.md#apply-migrations-on-push). |
+| `deploy_migrations` | Applies the repository's migrations on the first deployment and sets the project's `apply_migrations` Git deploy setting, so later pushes apply them too. The import creates the databases they need; see [Migrations](#migrations). Defaults to `false`. It lets anyone who can push to the branch run SQL as the database owner, so protect the branch first, as in [Apply migrations on push](git-deploy.md#apply-migrations-on-push). |
+| `database_region` | With `deploy_migrations`, the region for the databases the import creates, such as `us-east-1`, from `GET /databases/regions`. Defaults to `us-east-1`. |
 
 The import creates the project and connects it to the repository with:
 
@@ -334,6 +341,7 @@ show the user the new report.
 | --- | --- | --- |
 | `400` | `import_variable_name_invalid` | A `variables` name isn't a valid variable name. `error` quotes it. Nothing is created. |
 | `400` | `feature_unavailable` | `deploy_migrations` is `true` while database migrations are unavailable. |
+| `422` | `import_database_refused` | The databases the migrations need can't be created, such as more than your plan allows, or a `database_region` that isn't offered. `error` gives the reason. Nothing is created. |
 | `409` | | The preflight is stale, the idempotency key was reused with another body, or the project name is taken. |
 | `413` | | The request body is larger than 1 MiB. |
 | `422` | `import_source_not_importable` | Preflight's `readiness` is `blocked`: nothing in the commit can be deployed, or a function holds TypeScript with no entry the build compiles. `error` gives the blocking finding's message. |
@@ -351,16 +359,47 @@ curl "https://api.volcano.dev/imports/github/runs/$RUN_ID" \
 
 `status` moves from `pending` through `running` to `succeeded` or `failed`.
 A failed run has `error_code`: `import.deployment_skipped`, or the Git
-deployment run's own code, such as `source_invalid` or `deploy_failed`. Treat
-a code you don't know as a failure.
+deployment run's own code, such as `source_invalid`, `migration_failed` or
+`deploy_failed`. Treat a code you don't know as a failure. With
+`migration_failed`, the run also carries `migration_failure`, which names the
+database and the file that failed, as for a
+[push](git-deploy.md#apply-migrations-on-push).
 
 ## Migrations
 
-The first deployment never applies migrations, even with `deploy_migrations`
-on: a new project has no database yet. Preflight lists the files it found and
-reports `github.migrations_after_first_deploy`. Create the project's database,
-then apply them by pushing with migrations on, as described in
-[Apply migrations on push](git-deploy.md#apply-migrations-on-push).
+Preflight reads migrations from `volcano/migrations`, or, when it holds no SQL
+files, from the `<timestamp>_<name>.sql` files directly under
+`supabase/migrations`, the ones the Supabase CLI applies. The files keep their
+own names, and later pushes keep reading the same directory. Preflight checks
+the files' names and layout without a database, and reports each problem as a
+`github.migrations_invalid` warning.
+
+With `deploy_migrations` on, the import:
+
+1. Creates the databases the files need: `main` for files at the top level, or
+   one per database directory, each a `volcano-db-xs` database on the default
+   PostgreSQL version in `database_region`. A plan that can't hold them refuses
+   the start with `import_database_refused`, and nothing is created.
+2. Applies the files on the first deployment, as a
+   [tracked migration run](../guides/migrations.md#what-a-run-does) on each
+   database, before anything deploys. If a file fails, nothing deploys, and the
+   import run fails with `migration_failed` and `migration_failure`.
+3. Turns `apply_migrations` on, so each later push applies its new files.
+
+To recover from a failed file, fix it and push to the production branch: the
+next run applies only the files the database's history does not record.
+
+SQL written for Supabase often runs unchanged: every Volcano database has
+`auth.uid()`, `auth.role()` and the roles `anon`, `authenticated` and
+`service_role`. A file that uses something only Supabase has, such as
+`auth.users`, the `storage` schema or a Supabase extension, fails its
+rehearsal, and the failure names the file and line.
+
+With `deploy_migrations` off, the import creates no database and the first
+deployment applies nothing. Create the database and
+[apply them on a later push](git-deploy.md#apply-migrations-on-push), or
+[record a baseline](../guides/migrations.md#adopt-an-existing-database-with-a-baseline)
+if the database will already have this schema.
 
 ## Related
 

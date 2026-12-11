@@ -19,9 +19,11 @@ curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/source-export" \
   "repo_full_name": "acme/storefront",
   "branch": "main",
   "commit_sha": "6f2b1c9a4e8d3f7b0a5c2e9d1f4b8a6c3e7d0b25",
-  "file_count": 12,
+  "file_count": 13,
   "skipped": [],
-  "omitted": [{ "kind": "migrations", "resource": "", "path": "volcano/migrations" }]
+  "omitted": [
+    { "kind": "variable_values", "resource": "", "path": ".env" }
+  ]
 }
 ```
 
@@ -136,7 +138,7 @@ The `omitted` list reports content Volcano cannot or should not publish:
 
 | Kind                | Why                                                                  |
 | ------------------- | -------------------------------------------------------------------- |
-| `migrations`        | Volcano does not retain the migration files.                         |
+| `migrations`        | A database's schema could not be written, or part of it was left out. `reason` says why. |
 | `variable_values`   | Secret values are never committed. Configure them through Volcano.   |
 | `ignored_secret`    | Credential-shaped files such as `.env` are excluded.                 |
 | `dependency_cache`  | Generated dependency directories such as `node_modules` are rebuilt. |
@@ -144,6 +146,58 @@ The `omitted` list reports content Volcano cannot or should not publish:
 
 Export fails and names the path when stored source contains a file that should
 never be committed, such as a private key or credential store.
+
+## Database schemas
+
+Volcano keeps no copy of your migration files. Instead, export writes each
+database's current schema as one migration file:
+
+- `volcano/migrations/000_baseline.sql` when the project has one database;
+- `volcano/migrations/<database>/000_baseline.sql` when it has several.
+
+Just before the push, Volcano records the file as already applied in that
+database's migration history. The exported repository's first deployment
+therefore runs nothing against the database it came from, while a new
+database built from the repository gets the whole schema. Add later changes as
+new files that sort after `000_baseline.sql`, such as `001_add_orders.sql`.
+A name that starts with `000` and then a digit, such as `0001_add_orders.sql`,
+sorts before it and would run before the tables it needs exist.
+
+The file holds your tables, views, functions, types, triggers, row-level
+security policies, extensions, schemas, and grants to `anon`, `authenticated`
+and `service_role`. It leaves out what every Volcano database already has, such
+as the `auth` helper functions and realtime triggers, and anything that only
+the source database can hold:
+
+- grants to other roles and object ownership;
+- user mappings for foreign servers, which can hold passwords. The export
+  lists them under `omitted`, with kind `migrations` and the servers in
+  `reason`, so you can create them again.
+
+A database with no objects of its own gets no file. A database whose schema
+can't be written is listed under `omitted` with kind `migrations`, its name as
+`resource`, and a `reason`, and the rest of the project is still exported:
+
+```json
+{
+  "kind": "migrations",
+  "resource": "events",
+  "path": "volcano/migrations/events/000_baseline.sql",
+  "reason": "the database is over its storage allowance"
+}
+```
+
+| Reason | What to do |
+| --- | --- |
+| its schema is larger than the 1048576 bytes a migration file may hold | Write the schema to the repository yourself, then [record it as a baseline](../guides/migrations.md#adopt-an-existing-database-with-a-baseline). |
+| the database is not active | Start or restore the database before exporting. |
+| the database is over its storage allowance | Free space or upgrade before exporting. |
+| its PostgreSQL version is newer than the export can read | Write the schema yourself and record a baseline. |
+| its migration history already holds a different `000_baseline.sql` | An earlier export attempt recorded a schema that has since changed. Write the schema yourself and record a baseline. |
+
+If Volcano can't record a file just before the push, for example because a
+migration run is in progress, nothing is pushed. The export answers `409`, and
+you can run it again once the run has finished.
 
 ## How ownership changes
 

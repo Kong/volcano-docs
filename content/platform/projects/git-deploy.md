@@ -899,7 +899,10 @@ Each push then:
 1. Reads the `.sql` files under `volcano/migrations/` in your build root. Lay
    them out as for any [tracked run](../guides/migrations.md#write-migration-files):
    at the top level for a project with one database, or in a directory named
-   for each database.
+   for each database. When `volcano/migrations/` holds no SQL files, a push
+   reads the `<timestamp>_<name>.sql` files directly under
+   `supabase/migrations/` instead, for the project's one database, under their
+   own names. Their timestamps already sort in the order they should run.
 2. Starts a [tracked migration run](../guides/migrations.md#what-a-run-does)
    for each database the commit has files for, with `source: git_deploy` and
    the commit's `commit_sha`. Files the database already applied are skipped;
@@ -911,9 +914,31 @@ If a run fails, nothing from the push deploys and the live version keeps
 serving. The push's [deployment run](#check-deployment-runs) fails with code
 `migration_failed` whatever the migration run's own code, which its message
 names, and lists the migration run it started on each database in
-`migration_runs`. Get the one that failed for the
-[reason](../guides/migrations.md#why-a-run-failed) and, when a file failed,
-which one:
+`migration_runs`. It also carries `migration_failure`: the failed migration
+run, the first by database name when several failed, and the file whose SQL
+failed, with the database's message, SQLSTATE and line:
+
+```json
+{
+  "migration_failure": {
+    "migration_run_id": "7f3a1c2e-5d4b-4a91-8c6f-2b1e9d0a4c73",
+    "database": { "type": "database", "id": "0b9c3f5e-2a41-4d7e-9f0a-6c8e1d2b3a45", "name": "main_db" },
+    "error": {
+      "code": "migration_failed",
+      "message": "migration 002_add_notes_pinned.sql failed at line 1 (SQLSTATE 42601); it failed in rehearsal, so production was not changed"
+    },
+    "file": {
+      "name": "002_add_notes_pinned.sql",
+      "error": { "message": "syntax error at or near \"ADD\"", "sqlstate": "42601", "line": 1 }
+    }
+  }
+}
+```
+
+`file` is absent when the run failed before any file's SQL did, such as for
+`checksum_mismatch`; `error.message` then names the files. `volcano git deploy`
+prints the failed file the same way. Get the whole migration run for the
+[reason](../guides/migrations.md#why-a-run-failed) and every file's outcome:
 
 ```bash
 curl "https://api.volcano.dev/projects/$PROJECT_ID/databases/main_db/migration-runs/7f3a1c2e-5d4b-4a91-8c6f-2b1e9d0a4c73" \

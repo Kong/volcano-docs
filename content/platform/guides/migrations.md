@@ -360,6 +360,12 @@ the database holds the baseline up for more than a few seconds, such as with a
 lock on the history, it answers `409` with code `database_busy` and records
 nothing. Try again.
 
+[Exporting a project to GitHub](../projects/export-to-git.md#database-schemas)
+records a baseline for you. It writes each database's current schema as
+`000_baseline.sql` and records that file as applied, so the exported
+repository's first deployment runs nothing. A database built from the
+repository runs the file and gets the whole schema.
+
 ## Read the history
 
 ```bash
