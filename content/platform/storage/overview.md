@@ -175,9 +175,14 @@ Public and private files can coexist in the same bucket. Only the file owner
 apply to owner visibility changes.
 
 Authenticated downloads use `Cache-Control: private, no-store`.
-Public downloads can be cached by browsers and shared caches for up to five
-minutes. Visibility changes and deletions can therefore take up to five minutes
-to propagate to clients that already cached the file.
+Browsers and shared caches revalidate public files before each reuse. A client
+can send the previous response's `ETag` in `If-None-Match`. If the file is
+still public and its tag matches, Volcano returns `304 Not Modified` without
+sending the file again. A file that becomes unavailable returns `404`.
+
+If a storage write or bucket deletion returns `409` with the message
+`storage object temporarily unavailable`, retry later. Volcano is preserving
+a version at that path. Once preservation finishes, you can reuse the path.
 
 ## SDK methods
 
