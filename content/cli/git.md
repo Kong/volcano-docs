@@ -379,6 +379,21 @@ or was replaced by a newer push exits non-zero with the run's error code and
 message, also with `--no-wait` when the run had already ended. It stops waiting
 after 30 minutes, and the run carries on.
 
+When a migration failed (`migration_failed`), the command shows each failed
+migration run's files, with the database's error, SQLSTATE and line, and says
+what to do next:
+
+```text
+Database main_db: migration run 7f3a1c2e-5d4b-4a91-8c6f-2b1e9d0a4c73 failed in rehearse (migration_failed): migration 002_add_notes_pinned.sql failed at line 1 (SQLSTATE 42601); it failed in rehearsal, so production was not changed
+File                                          Outcome
+002_add_notes_pinned.sql                      failed
+  syntax error at or near "ADD" (SQLSTATE 42601, line 1)
+Error: deployment run 3c9e7b1a-4f2d-4e8a-9b6c-1d0e2f3a4b5c failed (migration_failed): …
+Fix the file and push again: the next run applies only the files the database's history does not record. See the whole run with 'volcano cloud databases migration runs get 7f3a1c2e-5d4b-4a91-8c6f-2b1e9d0a4c73 -d main_db'
+```
+
+`--json` prints only the run, without reading its migration runs.
+
 | Flag | Effect |
 |---|---|
 | `--force` | Deploy every configured function and frontend, even if unchanged |
@@ -431,17 +446,31 @@ volcano git export --branch main --yes --json
 {
   "branch": "main",
   "commit_sha": "6f2b1c9a4e8d3f7b0a5c2e9d1f4b8a6c3e7d0b25",
-  "file_count": 12,
-  "omitted": [{ "kind": "migrations", "path": "volcano/migrations", "resource": "" }],
+  "file_count": 13,
+  "omitted": [
+    {
+      "kind": "migrations",
+      "path": "volcano/migrations/events/000_baseline.sql",
+      "reason": "the database is over its storage allowance",
+      "resource": "events"
+    }
+  ],
   "repo_full_name": "acme/storefront",
   "skipped": []
 }
 ```
 
+Volcano keeps no copy of migration files, so export writes each database's
+current schema as `volcano/migrations/000_baseline.sql`, or
+`volcano/migrations/<database>/000_baseline.sql` with several databases, and
+records it as already applied, so the first deployment runs nothing there. See
+[Database schemas](/platform/projects/export-to-git#database-schemas).
+
 `skipped` lists resources whose source could not be taken, each with its
-reason; most often one that never deployed successfully. `omitted` lists what an export never writes: migrations,
-variable values, credential-shaped files such as `.env`, and installed
-dependencies.
+reason; most often one that never deployed successfully. `omitted` lists what
+an export does not write, with a `reason` where the kind alone does not say:
+a database schema that could not be written, variable values,
+credential-shaped files such as `.env`, and installed dependencies.
 
 Export runs once per project, and only into an empty repository. Volcano never
 creates the repository. If your repository already holds the project, push to
