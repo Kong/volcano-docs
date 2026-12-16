@@ -23,10 +23,11 @@ staging and production. Project-wide operations and deletes are tracked
 separately because lock contention and teardown work have different latency
 profiles.
 
-Build queue time is limited to five minutes. If regional build capacity remains
-unavailable for that period, the deployment fails instead of waiting
-indefinitely. Retry the deployment after regional capacity recovers; the
-last-known-good function or frontend continues serving during a failed update.
+Each build of a deployment waits up to two and a half minutes for regional
+build capacity. If capacity remains unavailable for that period, the deployment
+fails instead of waiting indefinitely. Retry the deployment after regional
+capacity recovers; the last-known-good function or frontend continues serving
+during a failed update.
 
 Each deployment records the same ordered phases:
 
