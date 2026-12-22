@@ -6,6 +6,7 @@ import {
   loadSearchIndex,
   parseSearchQuery,
   renderSearchMarkdown,
+  retryOnTimeout,
   searchPages,
 } from "@/lib/agent-search.mjs";
 import { absoluteUrl, markdownUrl, siteUrl } from "@/lib/site-url";
@@ -40,7 +41,7 @@ async function fetchIndex(url: string) {
 // docs source.
 async function fetchPublishedIndex(request: Request) {
   const path = agentSearchIndexPath(INDEX_ID);
-  const failures = [];
+  const failures: string[] = [];
   const origins = agentSearchIndexOrigins({
     requestUrl: request.url,
     frontendUrl: process.env.DOCS_FRONTEND_URL,
@@ -49,9 +50,13 @@ async function fetchPublishedIndex(request: Request) {
   for (const origin of origins) {
     const url = new URL(path, origin).toString();
     try {
-      return { ...(await fetchIndex(url)), source: "published" };
-    } catch (error) {
-      failures.push(`${url}: ${String(error)}`);
+      const loaded = await retryOnTimeout(
+        () => fetchIndex(url),
+        (error, attempt) => failures.push(`${url} (attempt ${attempt}): ${String(error)}`),
+      );
+      return { ...loaded, source: "published" };
+    } catch {
+      // retryOnTimeout recorded each attempt's error; try the next origin.
     }
   }
   throw new Error(failures.join("; "));

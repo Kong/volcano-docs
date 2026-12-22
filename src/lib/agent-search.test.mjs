@@ -16,6 +16,7 @@ import {
   parseSearchQuery,
   queryStems,
   renderSearchMarkdown,
+  retryOnTimeout,
   saveSearchIndex,
   searchPages,
 } from "./agent-search.mjs";
@@ -422,4 +423,33 @@ test("agentSearchIndexOrigins downloads only from addresses the deployment sets,
   for (const local of ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000", "http://0.0.0.0:3000"]) {
     assert.deepEqual(agentSearchIndexOrigins({ requestUrl: `${local}/.well-known/search`, siteUrl }), [local, siteUrl]);
   }
+});
+
+test("retryOnTimeout downloads the index again after a timeout", async () => {
+  const failures = [];
+  let calls = 0;
+  async function load() {
+    calls++;
+    if (calls === 1) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    return "index";
+  }
+  assert.equal(await retryOnTimeout(load, (error, attempt) => failures.push(attempt)), "index");
+  assert.equal(calls, 2);
+  assert.deepEqual(failures, [1]);
+});
+
+test("retryOnTimeout gives up after its attempts, and at once on any other error", async () => {
+  const timeouts = [];
+  async function timesOut() {
+    throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  }
+  await assert.rejects(retryOnTimeout(timesOut, (error, attempt) => timeouts.push(attempt)), { name: "TimeoutError" });
+  assert.deepEqual(timeouts, [1, 2]);
+
+  const others = [];
+  async function notFound() {
+    throw new Error("HTTP 404");
+  }
+  await assert.rejects(retryOnTimeout(notFound, (error, attempt) => others.push(attempt)), /HTTP 404/);
+  assert.deepEqual(others, [1]);
 });
