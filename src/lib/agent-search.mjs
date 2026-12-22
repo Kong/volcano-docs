@@ -27,6 +27,37 @@ export function agentSearchIndexPath(id) {
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 
+// A download of the published index that times out is tried again before the
+// search falls back to indexing every page, which takes most of a minute.
+export const INDEX_FETCH_ATTEMPTS = 2;
+
+/** @param {unknown} error */
+function isTimeoutError(error) {
+  // AbortSignal.timeout rejects the request, or the body read, with a TimeoutError.
+  return typeof error === "object" && error !== null && "name" in error && error.name === "TimeoutError";
+}
+
+/**
+ * Runs `load`, trying it again only after a timeout, up to `attempts` times in
+ * all. Every failed attempt goes to `onFailure`; the last error is thrown.
+ *
+ * @template T
+ * @param {() => Promise<T>} load
+ * @param {(error: unknown, attempt: number) => void} onFailure
+ * @param {number} [attempts]
+ * @returns {Promise<T>}
+ */
+export async function retryOnTimeout(load, onFailure, attempts = INDEX_FETCH_ATTEMPTS) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await load();
+    } catch (error) {
+      onFailure(error, attempt);
+      if (attempt >= attempts || !isTimeoutError(error)) throw error;
+    }
+  }
+}
+
 /**
  * Where a server can download its published index: the docs frontend's own
  * address (DOCS_FRONTEND_URL, which the deploy sets; staging's site redirects
