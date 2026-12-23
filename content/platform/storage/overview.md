@@ -187,11 +187,13 @@ Both authenticated downloads and public URLs return HTTP `404`.
 Only the project owner can see blocked file placeholders in the dashboard or submit an appeal.
 An admin role alone doesn't grant access, and you can't use a project API token for either action.
 
-**The filename stays reserved in its bucket, even after Volcano finishes
-preserving the file.** A write to that path returns HTTP `409`. Use a different
-path for a new file. During preservation, a write or bucket deletion can return
-`409` with the message `storage object temporarily unavailable`. You can retry
-the bucket deletion later.
+**The blocked file's path is permanently reserved in its bucket.** Writing to
+that path returns HTTP `409`, even after preservation finishes. Choose a
+different path for uploads, copies, or moves. Retrying the same path won't work.
+
+If you delete the bucket while Volcano is still preserving a file version,
+the deletion can return HTTP `409`. This conflict is temporary. Retry the
+bucket deletion later.
 
 ### Review a block and appeal
 
@@ -209,7 +211,7 @@ Repeated submissions use the same case reference and won't create duplicate appe
 Check the placeholder for updates. `none` means there's no active appeal.
 `under_review` means a review has been requested, including while delivery is pending.
 If the status is `upheld`, the block stands. If it's `approved`, Support has accepted the appeal.
-Approval doesn't restore the file or release its name.
+Approval doesn't restore the file or release its path.
 
 ## SDK methods
 
