@@ -12,8 +12,8 @@ Buckets are containers for organizing files in Volcano Storage. Each project can
 | `id`                 | UUID      | Unique identifier                             |
 | `name`               | string    | Bucket name (unique per project)              |
 | `project_id`         | UUID      | Parent project                                |
-| `file_size_limit`    | integer   | Maximum file size in bytes (null = unlimited) |
-| `allowed_mime_types` | string[]  | Allowed MIME types (empty = all types)        |
+| `file_size_limit`    | integer   | Maximum file size in bytes (omitted if unset) |
+| `allowed_mime_types` | string[]  | Allowed MIME types (omitted if unrestricted)  |
 | `created_at`         | timestamp | Creation time                                 |
 | `updated_at`         | timestamp | Last modification time                        |
 
@@ -169,11 +169,9 @@ Response:
 
 ```json
 {
-  "id": "bucket-abc123",
+  "id": "44444444-2222-4222-8222-222222222222",
   "name": "user-uploads",
-  "project_id": "project-xyz",
-  "file_size_limit": null,
-  "allowed_mime_types": [],
+  "project_id": "11111111-1111-4111-8111-111111111111",
   "created_at": "2024-01-15T10:30:00Z",
   "updated_at": "2024-01-15T10:30:00Z"
 }
@@ -182,7 +180,7 @@ Response:
 ### Bucket naming rules
 
 - 1-64 characters
-- Lowercase letters, numbers, hyphens, and underscores only
+- ASCII letters, numbers, hyphens, and underscores only
 - Must be unique within the project
 
 Valid names:
@@ -194,9 +192,8 @@ Valid names:
 
 Invalid names:
 
-- `My Bucket` (spaces and uppercase)
+- `My Bucket` (spaces)
 - `bucket.name` (periods not allowed)
-- `a` (too short for meaningful names, but technically valid)
 
 ## Access control
 
@@ -327,7 +324,7 @@ curl -X PATCH "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/$BUC
 
 ## Listing buckets
 
-Get all buckets in a project:
+Without query parameters, the API returns all buckets in a project as an array.
 
 ```bash
 curl "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
@@ -339,20 +336,18 @@ Response:
 ```json
 [
   {
-    "id": "bucket-abc",
+    "id": "22222222-2222-4222-8222-222222222222",
     "name": "avatars",
-    "project_id": "project-xyz",
-    "file_size_limit": 5242880,
+    "project_id": "11111111-1111-4111-8111-111111111111",
+    "file_size_limit": 2097152,
     "allowed_mime_types": ["image/jpeg", "image/png"],
     "created_at": "2024-01-15T10:30:00Z",
     "updated_at": "2024-01-15T10:30:00Z"
   },
   {
-    "id": "bucket-xyz",
+    "id": "33333333-2222-4222-8222-222222222222",
     "name": "documents",
-    "project_id": "project-xyz",
-    "file_size_limit": null,
-    "allowed_mime_types": [],
+    "project_id": "11111111-1111-4111-8111-111111111111",
     "created_at": "2024-01-15T11:00:00Z",
     "updated_at": "2024-01-15T11:00:00Z"
   }

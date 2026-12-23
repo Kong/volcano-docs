@@ -8,7 +8,7 @@ For language-native uploads and resumable sessions, see the [JavaScript](/sdk/js
 
 ## Authentication
 
-Storage endpoints accept three types of authentication:
+File operations accept three types of authentication:
 
 | Type        | Header                                 | Access                               |
 | ----------- | -------------------------------------- | ------------------------------------ |
@@ -17,6 +17,9 @@ Storage endpoints accept three types of authentication:
 | Service key | `Authorization: Bearer <service_key>`  | Bypasses all policies                |
 
 ## Bucket management
+
+Send these requests to `https://api.volcano.dev` with a platform user token or project access token authorized for the operation.
+A storage service key cannot manage buckets.
 
 ### Create bucket
 
@@ -48,9 +51,9 @@ Content-Type: application/json
 
 ```json
 {
-  "id": "bucket-abc123",
+  "id": "44444444-2222-4222-8222-222222222222",
   "name": "user-uploads",
-  "project_id": "project-xyz",
+  "project_id": "11111111-1111-4111-8111-111111111111",
   "file_size_limit": 10485760,
   "allowed_mime_types": ["image/jpeg", "image/png"],
   "created_at": "2024-01-15T10:30:00Z",
@@ -60,6 +63,9 @@ Content-Type: application/json
 
 ### List buckets
 
+Without query parameters, the response is an array of buckets.
+For cursor pagination, append `?limit=20` to the URL. The response then contains the array in `data` and indicates whether more results are available in `has_more`.
+
 ```http
 GET /projects/{project_id}/storage/buckets
 Authorization: Bearer <platform_token>
@@ -68,18 +74,17 @@ Authorization: Bearer <platform_token>
 **Response: 200 OK**
 
 ```json
-{
-  "buckets": [
-    {
-      "id": "bucket-abc123",
-      "name": "avatars",
-      "file_size_limit": 2097152,
-      "allowed_mime_types": ["image/jpeg", "image/png"],
-      "created_at": "2024-01-15T10:30:00Z",
-      "updated_at": "2024-01-15T10:30:00Z"
-    }
-  ]
-}
+[
+  {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "name": "avatars",
+    "project_id": "11111111-1111-4111-8111-111111111111",
+    "file_size_limit": 2097152,
+    "allowed_mime_types": ["image/jpeg", "image/png"],
+    "created_at": "2024-01-15T10:30:00Z",
+    "updated_at": "2024-01-15T10:30:00Z"
+  }
+]
 ```
 
 ### Get bucket
@@ -93,9 +98,9 @@ Authorization: Bearer <platform_token>
 
 ```json
 {
-  "id": "bucket-abc123",
+  "id": "22222222-2222-4222-8222-222222222222",
   "name": "avatars",
-  "project_id": "project-xyz",
+  "project_id": "11111111-1111-4111-8111-111111111111",
   "file_size_limit": 2097152,
   "allowed_mime_types": ["image/jpeg", "image/png"],
   "created_at": "2024-01-15T10:30:00Z",

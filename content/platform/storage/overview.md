@@ -116,12 +116,15 @@ Buckets organize your files into logical groups. Each bucket can have:
 - **Allowed MIME types** - Restrict to specific file types
 - **Access policies** - Control who can read, write, update, and delete files
 
+Create buckets from a server using the project management API.
+Set `projectId` to your project ID and `platformToken` to a platform user token or project access token authorized to create buckets.
+A storage service key can't create buckets.
+
 ```javascript
-// Create a bucket via API
-const response = await fetch('/storage/buckets', {
+const response = await fetch(`https://api.volcano.dev/projects/${projectId}/storage/buckets`, {
   method: 'POST',
   headers: {
-    Authorization: `Bearer ${serviceKey}`,
+    Authorization: `Bearer ${platformToken}`,
     'Content-Type': 'application/json',
   },
   body: JSON.stringify({
