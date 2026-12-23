@@ -363,7 +363,9 @@ curl "https://api.yourapp.com/storage/buckets?name=avatars" \
 
 ## Deleting buckets
 
-Delete a bucket and all its contents:
+Bucket deletion is a project management operation on `api.volcano.dev`.
+Set `PROJECT_ID` to the project ID, `BUCKET_NAME` to the bucket name, and `PLATFORM_TOKEN` to a platform user token or project access token authorized to delete the bucket.
+A storage service key can't authorize this request.
 
 ```bash
 curl -X DELETE "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/$BUCKET_NAME" \

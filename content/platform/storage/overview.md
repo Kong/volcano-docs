@@ -194,7 +194,9 @@ If you receive HTTP `409`, check the error message before retrying.
 
 | Operation | Error | What to do |
 | --- | --- | --- |
-| Upload, copy, or move to the blocked path | `storage path permanently reserved; choose another path` | Choose a different destination. The path stays reserved in this bucket even after preservation finishes. |
+| Upload (including resumable uploads), copy, or move to the blocked path | `storage path permanently reserved; choose another path` | Choose a different destination. The path stays reserved in this bucket even after preservation finishes. |
+| Delete a file or change its visibility | `storage path permanently reserved; choose another path` | Stop retrying. You can't delete the blocked version or change its visibility. |
+| Delete a file | `storage object temporarily unavailable` | Check the file list again later. Retry only if the file is still listed and you still want to delete it. |
 | Delete the bucket | `storage object temporarily unavailable` | Retry the deletion later if you still want to delete the bucket. There's no fixed wait time. |
 
 Once preservation finishes for all blocked versions, you can [delete the bucket](buckets.md#deleting-buckets) even if it contains blocked files.

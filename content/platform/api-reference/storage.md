@@ -143,7 +143,7 @@ Authorization: Bearer <platform_token>
 
 | Status | Description |
 | --- | --- |
-| 409 | `storage object temporarily unavailable` — retry deletion after Volcano finishes preserving [blocked files](/platform/storage/overview#blocked-files). |
+| 409 | `storage object temporarily unavailable` — retry deletion after Volcano finishes preserving [blocked files](../storage/overview.md#blocked-files). |
 
 ## Policy management
 
@@ -282,7 +282,7 @@ Files can include custom metadata (key-value pairs) with the following limits:
 | 401    | Not authenticated                                                          |
 | 403    | Access denied by policy                                                    |
 | 404    | Bucket not found                                                           |
-| 409    | `storage path permanently reserved; choose another path` — choose a different destination. See [blocked files](/platform/storage/overview#blocked-files). |
+| 409    | `storage path permanently reserved; choose another path` — choose a different destination. See [blocked files](../storage/overview.md#blocked-files). |
 | 413    | File size exceeds bucket limit, plan-based limit, or project storage quota |
 
 ### Download file
@@ -341,7 +341,12 @@ Authorization: Bearer <token>
 }
 ```
 
-If deletion returns HTTP `409`, check the [conflict message](/platform/storage/overview#blocked-files) before retrying.
+If a file becomes [blocked](../storage/overview.md#blocked-files) during deletion, check the HTTP `409` error before retrying.
+
+| Error | What to do |
+| --- | --- |
+| `storage path permanently reserved; choose another path` | Stop retrying. You can't delete the blocked version. |
+| `storage object temporarily unavailable` | Check the file list again later. Retry only if the file is still listed and you still want to delete it. |
 
 ### List files
 
@@ -417,7 +422,7 @@ Returns the updated object.
 
 | Status | Description |
 | --- | --- |
-| 409    | `storage path permanently reserved; choose another path` — choose a different destination. See [blocked files](/platform/storage/overview#blocked-files). |
+| 409    | `storage path permanently reserved; choose another path` — choose a different destination. See [blocked files](../storage/overview.md#blocked-files). |
 
 ### Copy file
 
@@ -449,7 +454,7 @@ Returns the new object.
 
 | Status | Description |
 | --- | --- |
-| 409    | `storage path permanently reserved; choose another path` — choose a different destination. See [blocked files](/platform/storage/overview#blocked-files). |
+| 409    | `storage path permanently reserved; choose another path` — choose a different destination. See [blocked files](../storage/overview.md#blocked-files). |
 
 ### Update file visibility
 
@@ -491,7 +496,7 @@ Content-Type: application/json
 | ------ | ------------------ |
 | 403    | Not the file owner |
 | 404    | File not found     |
-| 409    | The path is permanently reserved. See [blocked files](/platform/storage/overview#blocked-files). |
+| 409    | `storage path permanently reserved; choose another path` — you can't change the visibility of [blocked files](../storage/overview.md#blocked-files). |
 
 **Notes:**
 
@@ -518,7 +523,7 @@ All endpoints return errors in this format:
 | 401    | Unauthorized (missing or invalid token)    |
 | 403    | Forbidden (policy denied access)           |
 | 404    | Not found (bucket or object doesn't exist) |
-| 409    | Reserved path or temporary conflict during preservation. See [blocked files](/platform/storage/overview#blocked-files). |
+| 409    | Reserved path or temporary conflict during preservation. See [blocked files](../storage/overview.md#blocked-files). |
 | 413    | Payload too large (storage limit exceeded) |
 | 500    | Internal server error                      |
 
@@ -587,7 +592,7 @@ For large files, use the resumable upload feature via the unified endpoint. This
 
 **Note:** Both simple and resumable uploads use the same base endpoint (`POST /storage/{bucket}/{path}`). The upload type is determined by the `Content-Type` header.
 
-Creating a session, uploading a part, or completing the upload can return HTTP `409` if the path is [permanently reserved](/platform/storage/overview#blocked-files).
+Creating a session, uploading a part, or completing the upload can return HTTP `409` with `storage path permanently reserved; choose another path` if the path is [permanently reserved](../storage/overview.md#blocked-files).
 Start a new upload at a different path.
 
 ### Create upload session
