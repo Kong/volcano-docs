@@ -366,11 +366,15 @@ curl "https://api.yourapp.com/storage/buckets?name=avatars" \
 Delete a bucket and all its contents:
 
 ```bash
-curl -X DELETE "https://api.yourapp.com/storage/buckets/bucket-id" \
-  -H "Authorization: Bearer $SERVICE_KEY"
+curl -X DELETE "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/$BUCKET_NAME" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN"
 ```
 
-> Warning: This permanently deletes all files in the bucket. This operation cannot be undone.
+> Warning: Deleting a bucket removes its contents from your project. You can't undo this action.
+
+If Volcano is still saving a copy of a [blocked file](overview.md#blocked-files), deletion can return HTTP `409` with `storage object temporarily unavailable`.
+Retry later if you still want to delete the bucket.
+A reserved path alone doesn't prevent deletion.
 
 ## Example configurations
 
