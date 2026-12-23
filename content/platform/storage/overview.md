@@ -182,9 +182,10 @@ sending the file again. A file that becomes unavailable returns `404`.
 
 ## Blocked files
 
-When Volcano blocks a file, your app no longer sees it in file lists. Both
-authenticated downloads and public URLs return HTTP `404`. Only project owners
-and admins can see the warning in the dashboard.
+When Volcano blocks a file, it disappears from your app's file lists.
+Both authenticated downloads and public URLs return HTTP `404`.
+Only the project owner can see blocked file placeholders in the dashboard or submit an appeal.
+An admin role alone doesn't grant access, and you can't use a project API token for either action.
 
 **The filename stays reserved in its bucket, even after Volcano finishes
 preserving the file.** A write to that path returns HTTP `409`. Use a different
@@ -194,20 +195,21 @@ the bucket deletion later.
 
 ### Review a block and appeal
 
-1. Follow the review link in the project owner's notification email or open
-   **File Storage** in the dashboard. Sign in as a project owner or admin.
-2. Match the case reference in the email to the **Blocked** placeholder. It
-   shows the bucket, filename, time of the block, and appeal status. You can't
-   preview or download the file from the placeholder.
-3. If you think the block was a mistake, submit an appeal from the placeholder
-   to request a review by Volcano Support. Opening the link alone doesn't submit
-   an appeal. If submission fails, retry from the same placeholder. Retrying
-   won't create a duplicate appeal.
+Volcano sends a notification to the project owner's verified email address.
 
-Check the placeholder for the outcome. `none` means no appeal has been submitted,
-and `under_review` means a review has been requested. If the status is `upheld`,
-the block stands. If it's `approved`, Support has accepted the appeal. Approval
-doesn't restore the file or release its name.
+1. Follow the review link in the email or open **File Storage** in the dashboard. Sign in as the project owner. The link doesn't grant access or submit an appeal.
+2. Find the **Blocked** placeholder by its case reference. It shows the bucket, filename, time of the block, and appeal status. You can't preview or download the file.
+3. If you think the block was a mistake, submit an appeal from the placeholder.
+
+Confirmation means Volcano has saved your appeal and queued it for delivery to Support.
+Volcano retries delivery automatically until Support acknowledges receipt or the retry limit is reached.
+If delivery fails after all retries, the status returns to `none` and you can submit again from the same placeholder.
+Repeated submissions use the same case reference and won't create duplicate appeals.
+
+Check the placeholder for updates. `none` means there's no active appeal.
+`under_review` means a review has been requested, including while delivery is pending.
+If the status is `upheld`, the block stands. If it's `approved`, Support has accepted the appeal.
+Approval doesn't restore the file or release its name.
 
 ## SDK methods
 
