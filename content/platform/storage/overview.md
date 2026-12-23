@@ -186,7 +186,7 @@ Volcano can block access to a file when a safety check flags its contents.
 The file disappears from your app's file lists.
 Both authenticated downloads and public URLs return HTTP `404`.
 Only the project owner can see blocked file placeholders in the dashboard or submit an appeal.
-An admin role alone doesn't grant access, and you can't use a project API token for either action.
+An admin role alone doesn't grant access, and you can't use a project access token for either action.
 
 Volcano saves a separate copy of the blocked version for review.
 This process is called preservation.

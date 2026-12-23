@@ -341,7 +341,8 @@ Authorization: Bearer <token>
 }
 ```
 
-If a file becomes [blocked](../storage/overview.md#blocked-files) during deletion, check the HTTP `409` error before retrying.
+If deleting a file returns HTTP `409`, check the error message before retrying.
+The following errors can occur for [blocked files](../storage/overview.md#blocked-files).
 
 | Error | What to do |
 | --- | --- |
