@@ -180,9 +180,34 @@ can send the previous response's `ETag` in `If-None-Match`. If the file is
 still public and its tag matches, Volcano returns `304 Not Modified` without
 sending the file again. A file that becomes unavailable returns `404`.
 
-If a storage write or bucket deletion returns `409` with the message
-`storage object temporarily unavailable`, retry later. Volcano is preserving
-a version at that path. Once preservation finishes, you can reuse the path.
+## Blocked files
+
+When Volcano blocks a file, your app no longer sees it in file lists. Both
+authenticated downloads and public URLs return HTTP `404`. Only project owners
+and admins can see the warning in the dashboard.
+
+**The filename stays reserved in its bucket, even after Volcano finishes
+preserving the file.** A write to that path returns HTTP `409`. Use a different
+path for a new file. During preservation, a write or bucket deletion can return
+`409` with the message `storage object temporarily unavailable`. You can retry
+the bucket deletion later.
+
+### Review a block and appeal
+
+1. Follow the review link in the project owner's notification email or open
+   **File Storage** in the dashboard. Sign in as a project owner or admin.
+2. Match the case reference in the email to the **Blocked** placeholder. It
+   shows the bucket, filename, time of the block, and appeal status. You can't
+   preview or download the file from the placeholder.
+3. If you think the block was a mistake, submit an appeal from the placeholder
+   to request a review by Volcano Support. Opening the link alone doesn't submit
+   an appeal. If submission fails, retry from the same placeholder. Retrying
+   won't create a duplicate appeal.
+
+Check the placeholder for the outcome. `none` means no appeal has been submitted,
+and `under_review` means a review has been requested. If the status is `upheld`,
+the block stands. If it's `approved`, Support has accepted the appeal. Approval
+doesn't restore the file or release its name.
 
 ## SDK methods
 
