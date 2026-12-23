@@ -8,7 +8,7 @@ For language-native uploads and resumable sessions, see the [JavaScript](/sdk/js
 
 ## Authentication
 
-Storage endpoints accept three types of authentication:
+File operations accept three types of authentication:
 
 | Type        | Header                                 | Access                               |
 | ----------- | -------------------------------------- | ------------------------------------ |
@@ -17,6 +17,9 @@ Storage endpoints accept three types of authentication:
 | Service key | `Authorization: Bearer <service_key>`  | Bypasses all policies                |
 
 ## Bucket management
+
+Send these requests to `https://api.volcano.dev` with a platform user token or project access token authorized for the operation.
+A storage service key cannot manage buckets.
 
 ### Create bucket
 
@@ -48,9 +51,9 @@ Content-Type: application/json
 
 ```json
 {
-  "id": "bucket-abc123",
+  "id": "44444444-2222-4222-8222-222222222222",
   "name": "user-uploads",
-  "project_id": "project-xyz",
+  "project_id": "11111111-1111-4111-8111-111111111111",
   "file_size_limit": 10485760,
   "allowed_mime_types": ["image/jpeg", "image/png"],
   "created_at": "2024-01-15T10:30:00Z",
@@ -60,6 +63,10 @@ Content-Type: application/json
 
 ### List buckets
 
+Without query parameters, the response is an array of buckets.
+For cursor pagination, append `?limit=20` to the URL. The response contains the array of buckets in `data`.
+While `has_more` is `true`, pass the response's `next_cursor` as the `cursor` query parameter to fetch the next page.
+
 ```http
 GET /projects/{project_id}/storage/buckets
 Authorization: Bearer <platform_token>
@@ -68,18 +75,17 @@ Authorization: Bearer <platform_token>
 **Response: 200 OK**
 
 ```json
-{
-  "buckets": [
-    {
-      "id": "bucket-abc123",
-      "name": "avatars",
-      "file_size_limit": 2097152,
-      "allowed_mime_types": ["image/jpeg", "image/png"],
-      "created_at": "2024-01-15T10:30:00Z",
-      "updated_at": "2024-01-15T10:30:00Z"
-    }
-  ]
-}
+[
+  {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "name": "avatars",
+    "project_id": "11111111-1111-4111-8111-111111111111",
+    "file_size_limit": 2097152,
+    "allowed_mime_types": ["image/jpeg", "image/png"],
+    "created_at": "2024-01-15T10:30:00Z",
+    "updated_at": "2024-01-15T10:30:00Z"
+  }
+]
 ```
 
 ### Get bucket
@@ -93,9 +99,9 @@ Authorization: Bearer <platform_token>
 
 ```json
 {
-  "id": "bucket-abc123",
+  "id": "22222222-2222-4222-8222-222222222222",
   "name": "avatars",
-  "project_id": "project-xyz",
+  "project_id": "11111111-1111-4111-8111-111111111111",
   "file_size_limit": 2097152,
   "allowed_mime_types": ["image/jpeg", "image/png"],
   "created_at": "2024-01-15T10:30:00Z",
@@ -140,6 +146,10 @@ Authorization: Bearer <platform_token>
   "message": "bucket deleted"
 }
 ```
+
+| Status | Description |
+| --- | --- |
+| 409 | `storage object temporarily unavailable` — retry deletion after Volcano finishes preserving [blocked files](../storage/overview.md#blocked-files). |
 
 ## Policy management
 
@@ -278,6 +288,7 @@ Files can include custom metadata (key-value pairs) with the following limits:
 | 401    | Not authenticated                                                          |
 | 403    | Access denied by policy                                                    |
 | 404    | Bucket not found                                                           |
+| 409    | `storage path permanently reserved; choose another path` — choose a different destination. See [blocked files](../storage/overview.md#blocked-files). |
 | 413    | File size exceeds bucket limit, plan-based limit, or project storage quota |
 
 ### Download file
@@ -335,6 +346,14 @@ Authorization: Bearer <token>
   "message": "object deleted"
 }
 ```
+
+If deleting a file returns HTTP `409`, check the error message before retrying.
+The following errors can occur for [blocked files](../storage/overview.md#blocked-files).
+
+| Error | What to do |
+| --- | --- |
+| `storage path permanently reserved; choose another path` | Stop retrying. You can't delete the blocked version. |
+| `storage object temporarily unavailable` | Check the file list again later. Retry only if the file is still listed and you still want to delete it. |
 
 ### List files
 
@@ -408,6 +427,10 @@ Returns the updated object.
 - DELETE on source path
 - INSERT on destination path
 
+| Status | Description |
+| --- | --- |
+| 409    | `storage path permanently reserved; choose another path` — choose a different destination. See [blocked files](../storage/overview.md#blocked-files). |
+
 ### Copy file
 
 Create a copy of a file.
@@ -435,6 +458,10 @@ Returns the new object.
 
 - SELECT on source path
 - INSERT on destination path
+
+| Status | Description |
+| --- | --- |
+| 409    | `storage path permanently reserved; choose another path` — choose a different destination. See [blocked files](../storage/overview.md#blocked-files). |
 
 ### Update file visibility
 
@@ -476,6 +503,7 @@ Content-Type: application/json
 | ------ | ------------------ |
 | 403    | Not the file owner |
 | 404    | File not found     |
+| 409    | `storage path permanently reserved; choose another path` — you can't change the visibility of [blocked files](../storage/overview.md#blocked-files). |
 
 **Notes:**
 
@@ -502,6 +530,7 @@ All endpoints return errors in this format:
 | 401    | Unauthorized (missing or invalid token)    |
 | 403    | Forbidden (policy denied access)           |
 | 404    | Not found (bucket or object doesn't exist) |
+| 409    | Reserved path or temporary conflict during preservation. See [blocked files](../storage/overview.md#blocked-files). |
 | 413    | Payload too large (storage limit exceeded) |
 | 500    | Internal server error                      |
 
@@ -569,6 +598,9 @@ For large files, use the resumable upload feature via the unified endpoint. This
 - Memory-efficient uploads for very large files
 
 **Note:** Both simple and resumable uploads use the same base endpoint (`POST /storage/{bucket}/{path}`). The upload type is determined by the `Content-Type` header.
+
+Creating a session, uploading a part, or completing the upload can return HTTP `409` with `storage path permanently reserved; choose another path` if the path is [permanently reserved](../storage/overview.md#blocked-files).
+Start a new upload at a different path.
 
 ### Create upload session
 

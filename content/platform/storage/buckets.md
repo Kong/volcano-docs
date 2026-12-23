@@ -12,8 +12,8 @@ Buckets are containers for organizing files in Volcano Storage. Each project can
 | `id`                 | UUID      | Unique identifier                             |
 | `name`               | string    | Bucket name (unique per project)              |
 | `project_id`         | UUID      | Parent project                                |
-| `file_size_limit`    | integer   | Maximum file size in bytes (null = unlimited) |
-| `allowed_mime_types` | string[]  | Allowed MIME types (empty = all types)        |
+| `file_size_limit`    | integer   | Maximum file size in bytes (omitted if unset) |
+| `allowed_mime_types` | string[]  | Allowed MIME types (omitted if unrestricted)  |
 | `created_at`         | timestamp | Creation time                                 |
 | `updated_at`         | timestamp | Last modification time                        |
 
@@ -150,11 +150,15 @@ volcano config deploy          # local development
 
 ## Creating buckets
 
-Buckets are created via the REST API using a service key:
+Use the project management API at `api.volcano.dev` for bucket and policy requests.
+Set `PROJECT_ID` to the project ID and `PLATFORM_TOKEN` to a platform user token or project access token authorized for the operation.
+A storage service key can't authorize these requests.
+
+Create a bucket named `user-uploads` with the following request.
 
 ```bash
-curl -X POST "https://api.yourapp.com/storage/buckets" \
-  -H "Authorization: Bearer $SERVICE_KEY" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "user-uploads"
@@ -165,11 +169,9 @@ Response:
 
 ```json
 {
-  "id": "bucket-abc123",
+  "id": "44444444-2222-4222-8222-222222222222",
   "name": "user-uploads",
-  "project_id": "project-xyz",
-  "file_size_limit": null,
-  "allowed_mime_types": [],
+  "project_id": "11111111-1111-4111-8111-111111111111",
   "created_at": "2024-01-15T10:30:00Z",
   "updated_at": "2024-01-15T10:30:00Z"
 }
@@ -178,7 +180,7 @@ Response:
 ### Bucket naming rules
 
 - 1-64 characters
-- Lowercase letters, numbers, hyphens, and underscores only
+- ASCII letters, numbers, hyphens, and underscores only
 - Must be unique within the project
 
 Valid names:
@@ -190,9 +192,8 @@ Valid names:
 
 Invalid names:
 
-- `My Bucket` (spaces and uppercase)
+- `My Bucket` (spaces)
 - `bucket.name` (periods not allowed)
-- `a` (too short for meaningful names, but technically valid)
 
 ## Access control
 
@@ -204,11 +205,15 @@ Files are private by default. Use policies to control who can access them:
 
 ```bash
 # Create bucket
-curl -X POST ".../storage/buckets" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{"name": "user-files"}'
 
 # Add owner-only read policy
-curl -X POST ".../storage/buckets/user-files/policies" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/user-files/policies" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "name": "owner-read",
     "operation": "SELECT",
@@ -238,7 +243,9 @@ policies, the owner must also satisfy one of them.
 Restrict maximum file size per bucket:
 
 ```bash
-curl -X POST ".../storage/buckets" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "name": "thumbnails",
     "file_size_limit": 1048576
@@ -268,7 +275,9 @@ Uploads exceeding the limit receive a `400 Bad Request` response:
 Restrict allowed file types:
 
 ```bash
-curl -X POST ".../storage/buckets" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "name": "images",
     "allowed_mime_types": ["image/jpeg", "image/png", "image/gif", "image/webp"]
@@ -301,11 +310,11 @@ Uploads with disallowed MIME types receive a `400 Bad Request`:
 
 ## Updating buckets
 
-Modify bucket settings:
+Set `BUCKET_NAME` to the name of the bucket you want to update, such as `user-uploads`.
 
 ```bash
-curl -X PUT "https://api.yourapp.com/storage/buckets/bucket-id" \
-  -H "Authorization: Bearer $SERVICE_KEY" \
+curl -X PATCH "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/$BUCKET_NAME" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "file_size_limit": 5242880,
@@ -315,11 +324,11 @@ curl -X PUT "https://api.yourapp.com/storage/buckets/bucket-id" \
 
 ## Listing buckets
 
-Get all buckets in a project:
+Without query parameters, the API returns all buckets in a project as an array.
 
 ```bash
-curl "https://api.yourapp.com/storage/buckets" \
-  -H "Authorization: Bearer $SERVICE_KEY"
+curl "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN"
 ```
 
 Response:
@@ -327,20 +336,18 @@ Response:
 ```json
 [
   {
-    "id": "bucket-abc",
+    "id": "22222222-2222-4222-8222-222222222222",
     "name": "avatars",
-    "project_id": "project-xyz",
-    "file_size_limit": 5242880,
+    "project_id": "11111111-1111-4111-8111-111111111111",
+    "file_size_limit": 2097152,
     "allowed_mime_types": ["image/jpeg", "image/png"],
     "created_at": "2024-01-15T10:30:00Z",
     "updated_at": "2024-01-15T10:30:00Z"
   },
   {
-    "id": "bucket-xyz",
+    "id": "33333333-2222-4222-8222-222222222222",
     "name": "documents",
-    "project_id": "project-xyz",
-    "file_size_limit": null,
-    "allowed_mime_types": [],
+    "project_id": "11111111-1111-4111-8111-111111111111",
     "created_at": "2024-01-15T11:00:00Z",
     "updated_at": "2024-01-15T11:00:00Z"
   }
@@ -349,28 +356,29 @@ Response:
 
 ## Getting bucket details
 
-```bash
-curl "https://api.yourapp.com/storage/buckets/bucket-id" \
-  -H "Authorization: Bearer $SERVICE_KEY"
-```
-
-Or by name:
+Get a bucket by name.
 
 ```bash
-curl "https://api.yourapp.com/storage/buckets?name=avatars" \
-  -H "Authorization: Bearer $SERVICE_KEY"
+curl "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/$BUCKET_NAME" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN"
 ```
 
 ## Deleting buckets
 
-Delete a bucket and all its contents:
+Bucket deletion is a project management operation on `api.volcano.dev`.
+Set `PROJECT_ID` to the project ID, `BUCKET_NAME` to the bucket name, and `PLATFORM_TOKEN` to a platform user token or project access token authorized to delete the bucket.
+A storage service key can't authorize this request.
 
 ```bash
-curl -X DELETE "https://api.yourapp.com/storage/buckets/bucket-id" \
-  -H "Authorization: Bearer $SERVICE_KEY"
+curl -X DELETE "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/$BUCKET_NAME" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN"
 ```
 
-> Warning: This permanently deletes all files in the bucket. This operation cannot be undone.
+> Warning: Deleting a bucket removes its contents from your project. You can't undo this action.
+
+If Volcano is still saving a copy of a [blocked file](overview.md#blocked-files), deletion can return HTTP `409` with `storage object temporarily unavailable`.
+Retry later if you still want to delete the bucket.
+A reserved path alone doesn't prevent deletion.
 
 ## Example configurations
 
@@ -379,7 +387,9 @@ curl -X DELETE "https://api.yourapp.com/storage/buckets/bucket-id" \
 Small images only:
 
 ```bash
-curl -X POST ".../storage/buckets" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "name": "avatars",
     "file_size_limit": 2097152,
@@ -392,7 +402,9 @@ curl -X POST ".../storage/buckets" \
 PDFs and office documents, larger size:
 
 ```bash
-curl -X POST ".../storage/buckets" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "name": "documents",
     "file_size_limit": 52428800,
@@ -411,11 +423,15 @@ curl -X POST ".../storage/buckets" \
 No restrictions, public access:
 
 ```bash
-curl -X POST ".../storage/buckets" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{"name": "public-assets"}'
 
 # Add policy allowing all authenticated users to read
-curl -X POST ".../storage/buckets/public-assets/policies" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/public-assets/policies" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "name": "auth-read",
     "operation": "SELECT",
@@ -431,14 +447,18 @@ curl -X POST ".../storage/buckets/public-assets/policies" \
 User uploads that will be processed:
 
 ```bash
-curl -X POST ".../storage/buckets" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "name": "temp-uploads",
     "file_size_limit": 104857600
   }'
 
 # Users can upload
-curl -X POST ".../storage/buckets/temp-uploads/policies" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/temp-uploads/policies" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "name": "auth-insert",
     "operation": "INSERT",
@@ -446,7 +466,9 @@ curl -X POST ".../storage/buckets/temp-uploads/policies" \
   }'
 
 # Users can read their own uploads
-curl -X POST ".../storage/buckets/temp-uploads/policies" \
+curl -X POST "https://api.volcano.dev/projects/$PROJECT_ID/storage/buckets/temp-uploads/policies" \
+  -H "Authorization: Bearer $PLATFORM_TOKEN" \
+  -H "Content-Type: application/json" \
   -d '{
     "name": "owner-select",
     "operation": "SELECT",
