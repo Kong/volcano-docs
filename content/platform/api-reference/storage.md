@@ -64,7 +64,8 @@ Content-Type: application/json
 ### List buckets
 
 Without query parameters, the response is an array of buckets.
-For cursor pagination, append `?limit=20` to the URL. The response then contains the array in `data` and indicates whether more results are available in `has_more`.
+For cursor pagination, append `?limit=20` to the URL. The response contains the array of buckets in `data`.
+While `has_more` is `true`, pass the response's `next_cursor` as the `cursor` query parameter to fetch the next page.
 
 ```http
 GET /projects/{project_id}/storage/buckets
